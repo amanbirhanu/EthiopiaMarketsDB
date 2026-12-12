@@ -1,0 +1,78 @@
+erDiagram
+    MARKET ||--o{ PRICE_OBSERVATION : "is_priced_in"
+    COMMODITY ||--o{ PRICE_OBSERVATION : "is_priced_as"
+    IMPORT_BATCH |o--o{ PRICE_OBSERVATION : "loaded_by"
+    IMPORT_BATCH ||--o{ IMPORT_REJECTION : "rejects"
+    PRICE_OBSERVATION ||--o{ REVIEW_CASE : "is_reviewed_in"
+    REVIEW_CASE ||--o| REVIEW_AUDIT : "is_audited_by"
+
+    MARKET {
+        int market_id PK "WFP source id"
+        text market_name
+        text countryiso3
+        text admin1 "optional"
+        text admin2 "optional"
+        numeric latitude "optional"
+        numeric longitude "optional"
+    }
+    COMMODITY {
+        int commodity_id PK "WFP source id"
+        text commodity_name
+        text category
+    }
+    IMPORT_BATCH {
+        int batch_id PK
+        text source_file
+        text entity "markets or prices"
+        text file_sha256
+        timestamptz started_at
+        int rows_read
+        int rows_inserted
+        int rows_existing
+        int rows_rejected
+    }
+    IMPORT_REJECTION {
+        bigint rejection_id PK
+        int batch_id FK
+        int source_row
+        text reason
+        text raw_record
+    }
+    PRICE_OBSERVATION {
+        bigint observation_id PK
+        text origin "WFP or TEST"
+        int batch_id FK "required for WFP rows"
+        int source_row "CSV row"
+        date obs_date
+        int market_id FK
+        int commodity_id FK
+        text unit
+        text priceflag
+        text pricetype
+        text currency
+        numeric price
+        numeric usdprice "optional, never used"
+    }
+    REVIEW_CASE {
+        int case_id PK
+        bigint observation_id FK
+        text reason
+        text priority "Normal or High"
+        text status "Open or Resolved"
+        text opened_by
+        timestamptz created_at
+        text decision "Keep, Follow up, Insufficient evidence"
+        text decision_reason
+        text resolved_by
+        timestamptz resolved_at
+    }
+    REVIEW_AUDIT {
+        bigint audit_id PK
+        int case_id FK
+        text action "RESOLVED"
+        text decision
+        text decision_reason
+        text reviewer
+        text db_user "real PostgreSQL login"
+        timestamptz action_at
+    }

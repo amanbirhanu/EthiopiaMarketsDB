@@ -1,0 +1,34 @@
+erDiagram
+    direction LR
+    MARKET ||--o{ PRICE_OBSERVATION : "is_priced_in"
+    COMMODITY ||--o{ PRICE_OBSERVATION : "is_priced_as"
+    IMPORT_BATCH |o--o{ PRICE_OBSERVATION : "loaded_by"
+    IMPORT_BATCH ||--o{ IMPORT_REJECTION : "rejects"
+    PRICE_OBSERVATION ||--o{ REVIEW_CASE : "is_reviewed_in"
+    REVIEW_CASE ||--o| REVIEW_AUDIT : "is_audited_by"
+    MARKET { int market_id PK
+        text market_name
+        text admin1_admin2_lat_lon }
+    COMMODITY { int commodity_id PK
+        text commodity_name
+        text category }
+    IMPORT_BATCH { int batch_id PK
+        text source_file
+        text file_sha256 }
+    IMPORT_REJECTION { bigint rejection_id PK
+        int batch_id FK
+        text reason }
+    PRICE_OBSERVATION { bigint observation_id PK
+        int market_id FK
+        int commodity_id FK
+        int batch_id FK
+        date obs_date
+        text unit_type_currency_flag
+        numeric price }
+    REVIEW_CASE { int case_id PK
+        bigint observation_id FK
+        text priority_status
+        text decision }
+    REVIEW_AUDIT { bigint audit_id PK
+        int case_id FK
+        text reviewer_db_user }
