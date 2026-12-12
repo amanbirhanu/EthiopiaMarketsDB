@@ -1,0 +1,17 @@
+# Secrets
+.env
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Generated, not source
+backups/
+*.dump
+*.sql.gz
+*.log
+.DS_Store
