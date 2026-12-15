@@ -68,3 +68,49 @@ CREATE TRIGGER trg_b_review_case_audit
     FOR EACH ROW
     WHEN (OLD.status = 'Open' AND NEW.status = 'Resolved')
     EXECUTE FUNCTION trg_review_case_audit();
+
+-- ---------------------------------------------------------------------
+-- 3. Append-only protection
+-- ---------------------------------------------------------------------
+CREATE FUNCTION trg_block_change() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION '% on % is not allowed: this table is append-only', TG_OP, TG_TABLE_NAME
+        USING ERRCODE = 'insufficient_privilege';
+END $$;
+
+-- Audit rows: no UPDATE, DELETE or TRUNCATE for anybody (owner included).
+CREATE TRIGGER trg_review_audit_append_only
+    BEFORE UPDATE OR DELETE ON review_audit
+    FOR EACH ROW EXECUTE FUNCTION trg_block_change();
+CREATE TRIGGER trg_review_audit_no_truncate
+    BEFORE TRUNCATE ON review_audit
+    FOR EACH STATEMENT EXECUTE FUNCTION trg_block_change();
+
+-- Review cases are kept forever.
+CREATE TRIGGER trg_review_case_no_delete
+    BEFORE DELETE ON review_case
+    FOR EACH ROW EXECUTE FUNCTION trg_block_change();
+CREATE TRIGGER trg_review_case_no_truncate
+    BEFORE TRUNCATE ON review_case
+    FOR EACH STATEMENT EXECUTE FUNCTION trg_block_change();
+
+-- WFP source observations are never changed or deleted after loading.
+-- (TEST rows may be cleaned up; they are not source data.)
+CREATE FUNCTION trg_protect_source_observation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.origin = 'WFP' THEN
+        RAISE EXCEPTION '% of WFP source observation % is not allowed: source data is never modified',
+            TG_OP, OLD.observation_id
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER trg_observation_protect_source
+    BEFORE UPDATE OR DELETE ON price_observation
+    FOR EACH ROW EXECUTE FUNCTION trg_protect_source_observation();

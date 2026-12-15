@@ -48,3 +48,33 @@ ALTER TABLE price_observation
     ADD CONSTRAINT ck_obs_wfp_provenance
         CHECK (origin <> 'WFP' OR (batch_id IS NOT NULL AND source_row IS NOT NULL));
 
+-- ---------- review_case ----------
+ALTER TABLE review_case
+    ADD CONSTRAINT fk_case_observation FOREIGN KEY (observation_id) REFERENCES price_observation (observation_id),
+    ADD CONSTRAINT ck_case_reason_not_blank CHECK (btrim(reason) <> ''),
+    ADD CONSTRAINT ck_case_opened_by        CHECK (btrim(opened_by) <> ''),
+    ADD CONSTRAINT ck_case_priority CHECK (priority IN ('Normal', 'High')),
+    ADD CONSTRAINT ck_case_status   CHECK (status   IN ('Open', 'Resolved')),
+    ADD CONSTRAINT ck_case_decision CHECK (decision IS NULL OR decision IN ('Keep', 'Follow up', 'Insufficient evidence')),
+    -- An open case has no decision; a resolved case has a full decision record.
+    ADD CONSTRAINT ck_case_state CHECK (
+        (status = 'Open' AND decision IS NULL AND decision_reason IS NULL
+                         AND resolved_by IS NULL AND resolved_at IS NULL)
+        OR
+        (status = 'Resolved' AND decision IS NOT NULL
+                             AND decision_reason IS NOT NULL AND btrim(decision_reason) <> ''
+                             AND resolved_by IS NOT NULL AND btrim(resolved_by) <> ''
+                             AND resolved_at IS NOT NULL)
+    );
+
+-- Only ONE open case per observation (partial unique index).
+-- A second filing must find the existing case instead (see src/review.py).
+CREATE UNIQUE INDEX uq_one_open_case_per_observation
+    ON review_case (observation_id) WHERE status = 'Open';
+
+-- ---------- review_audit ----------
+ALTER TABLE review_audit
+    ADD CONSTRAINT fk_audit_case FOREIGN KEY (case_id) REFERENCES review_case (case_id),
+    ADD CONSTRAINT ck_audit_action CHECK (action IN ('RESOLVED')),
+    -- One audit row per case and action: a resolution can never be audited twice.
+    ADD CONSTRAINT uq_audit_case_action UNIQUE (case_id, action);
