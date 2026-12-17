@@ -209,3 +209,319 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 
+-- =====================================================================
+-- GROUP RULE (Section A, Group 1) - part of Report 2
+-- "Find consecutive months in which the cheaper market changes.
+--  Require both prices in each month.  A month with equal prices has
+--  no cheaper market."
+--
+-- Step 1  rpt_cheaper_market_monthly : ONE ROW PER CALENDAR MONTH of the
+--         range (recursive CTE + LEFT JOINs), with both prices, the
+--         difference and the cheaper market.  status tells apart:
+--            COMPARED         both prices, different  -> cheaper market set
+--            EQUAL            both prices, equal      -> cheaper market NULL (tie)
+--            MISSING_MARKET1  no price at market 1    -> cheaper market NULL
+--            MISSING_MARKET2  no price at market 2    -> cheaper market NULL
+--            MISSING_BOTH     no price at either      -> cheaper market NULL
+--            AMBIGUOUS        >1 qualifying observation at a market
+--         (cheaper market is NULL in all but COMPARED, but status keeps
+--          "equal" and "unavailable" apart.)
+-- Step 2  rpt_cheaper_market_changes : LAG looks at the previous row, and
+--         a change is reported ONLY IF
+--            - previous month is exactly one calendar month earlier,
+--            - both months are COMPARED (so both prices exist in both
+--              months and neither month is a tie),
+--            - and the cheaper market differs.
+--         A missing month, an ambiguous month or a tie therefore breaks the
+--         chain; nothing is ever compared across it.  The first month of the
+--         range has no previous row, so January 2025 is never compared with
+--         December 2024.
+-- Step 3  rpt_cheaper_market_summary : counts (matched / equal / missing /
+--         ambiguous months, number of changes).
+-- =====================================================================
+CREATE FUNCTION rpt_cheaper_market_monthly(
+    p_market1      int,
+    p_market2      int,
+    p_commodity_id int,
+    p_unit         text,
+    p_pricetype    text,
+    p_currency     text,
+    p_flags        text[],
+    p_from         date,
+    p_to           date,
+    p_origin       text DEFAULT 'WFP')
+RETURNS TABLE (obs_month date, market1_price numeric, market2_price numeric, price_difference numeric,
+               cheaper_market_id int, cheaper_market text, status text,
+               market1_obs bigint, market2_obs bigint)
+LANGUAGE sql STABLE AS $$
+    WITH RECURSIVE months(m) AS (
+            SELECT date_trunc('month', p_from::timestamp)::date
+        UNION ALL
+            SELECT (m + interval '1 month')::date FROM months
+            WHERE  m < date_trunc('month', p_to::timestamp)::date
+    ),
+    monthly AS (
+        SELECT * FROM fn_monthly_series_price(ARRAY[p_market1, p_market2], p_commodity_id, p_unit,
+                                              p_pricetype, p_currency, p_flags, p_from, p_to, p_origin)
+    ),
+    cmp AS (
+        SELECT  mo.m AS obs_month,
+                a.price AS price1, b.price AS price2,
+                a.observation_id AS obs1, b.observation_id AS obs2,
+                CASE WHEN a.n_obs > 1 OR b.n_obs > 1          THEN 'AMBIGUOUS'
+                     WHEN a.price IS NULL AND b.price IS NULL THEN 'MISSING_BOTH'
+                     WHEN a.price IS NULL                     THEN 'MISSING_MARKET1'
+                     WHEN b.price IS NULL                     THEN 'MISSING_MARKET2'
+                     WHEN a.price = b.price                   THEN 'EQUAL'
+                     ELSE 'COMPARED'
+                END AS status
+        FROM    months mo
+        LEFT JOIN monthly a ON a.market_id = p_market1 AND a.obs_month = mo.m
+        LEFT JOIN monthly b ON b.market_id = p_market2 AND b.obs_month = mo.m
+    ),
+    decided AS (
+        SELECT  c.*,
+                CASE WHEN c.status = 'COMPARED'
+                     THEN CASE WHEN c.price1 < c.price2 THEN p_market1 ELSE p_market2 END
+                END AS cheaper_id                       -- NULL for ties and unavailable months
+        FROM    cmp c
+    )
+    SELECT  d.obs_month,
+            d.price1,
+            d.price2,
+            CASE WHEN d.status IN ('COMPARED', 'EQUAL') THEN d.price1 - d.price2 END,
+            d.cheaper_id,
+            mk.market_name,
+            d.status,
+            d.obs1,
+            d.obs2
+    FROM    decided d
+    LEFT JOIN market mk ON mk.market_id = d.cheaper_id
+    ORDER BY d.obs_month
+$$;
+
+
+CREATE FUNCTION rpt_cheaper_market_changes(
+    p_market1      int,
+    p_market2      int,
+    p_commodity_id int,
+    p_unit         text,
+    p_pricetype    text,
+    p_currency     text,
+    p_flags        text[],
+    p_from         date,
+    p_to           date,
+    p_origin       text DEFAULT 'WFP')
+RETURNS TABLE (prev_month date, curr_month date,
+               market1_name text, market2_name text,
+               prev_cheaper_market text, curr_cheaper_market text,
+               prev_price1 numeric, prev_price2 numeric,
+               curr_price1 numeric, curr_price2 numeric,
+               prev_obs1 bigint, prev_obs2 bigint, curr_obs1 bigint, curr_obs2 bigint)
+LANGUAGE sql STABLE AS $$
+    WITH monthly AS (
+        SELECT * FROM rpt_cheaper_market_monthly(p_market1, p_market2, p_commodity_id, p_unit,
+                                                 p_pricetype, p_currency, p_flags, p_from, p_to, p_origin)
+    ),
+    lagged AS (                                          -- WINDOW FUNCTION: look at the previous month
+        SELECT  mo.*,
+                LAG(mo.obs_month)         OVER w AS prev_month,
+                LAG(mo.status)            OVER w AS prev_status,
+                LAG(mo.cheaper_market_id) OVER w AS prev_cheaper_id,
+                LAG(mo.market1_price)     OVER w AS prev_price1,
+                LAG(mo.market2_price)     OVER w AS prev_price2,
+                LAG(mo.market1_obs)       OVER w AS prev_obs1,
+                LAG(mo.market2_obs)       OVER w AS prev_obs2
+        FROM    monthly mo
+        WINDOW  w AS (ORDER BY mo.obs_month)
+    )
+    SELECT  l.prev_month,
+            l.obs_month,
+            k1.market_name,
+            k2.market_name,
+            pc.market_name,
+            cc.market_name,
+            l.prev_price1, l.prev_price2,
+            l.market1_price, l.market2_price,
+            l.prev_obs1, l.prev_obs2, l.market1_obs, l.market2_obs
+    FROM    lagged l
+    JOIN    market k1 ON k1.market_id = p_market1
+    JOIN    market k2 ON k2.market_id = p_market2
+    JOIN    market pc ON pc.market_id = l.prev_cheaper_id
+    JOIN    market cc ON cc.market_id = l.cheaper_market_id
+    WHERE   l.prev_month = (l.obs_month - interval '1 month')::date  -- exactly one calendar month apart
+      AND   l.prev_status = 'COMPARED'                               -- both prices, previous month, no tie
+      AND   l.status      = 'COMPARED'                               -- both prices, current month, no tie
+      AND   l.cheaper_market_id <> l.prev_cheaper_id                 -- the cheaper market changed
+    ORDER BY l.obs_month
+$$;
+
+
+CREATE FUNCTION rpt_cheaper_market_summary(
+    p_market1      int,
+    p_market2      int,
+    p_commodity_id int,
+    p_unit         text,
+    p_pricetype    text,
+    p_currency     text,
+    p_flags        text[],
+    p_from         date,
+    p_to           date,
+    p_origin       text DEFAULT 'WFP')
+RETURNS TABLE (months_in_range int, matched_months int, compared_months int, equal_months int,
+               missing_months int, ambiguous_months int, changes_detected int, flags_used text)
+LANGUAGE sql STABLE AS $$
+    SELECT  count(*)::int,
+            (count(*) FILTER (WHERE s.status IN ('COMPARED', 'EQUAL')))::int,   -- both prices exist
+            (count(*) FILTER (WHERE s.status = 'COMPARED'))::int,               -- ... and differ
+            (count(*) FILTER (WHERE s.status = 'EQUAL'))::int,                  -- ... and are equal
+            (count(*) FILTER (WHERE s.status LIKE 'MISSING%'))::int,            -- at least one price missing
+            (count(*) FILTER (WHERE s.status = 'AMBIGUOUS'))::int,
+            (SELECT count(*)::int
+             FROM   rpt_cheaper_market_changes(p_market1, p_market2, p_commodity_id, p_unit,
+                                               p_pricetype, p_currency, p_flags, p_from, p_to, p_origin)),
+            array_to_string(p_flags, ',')
+    FROM    rpt_cheaper_market_monthly(p_market1, p_market2, p_commodity_id, p_unit,
+                                       p_pricetype, p_currency, p_flags, p_from, p_to, p_origin) s
+$$;
+
+
+-- =====================================================================
+-- REPORT 3: CHANGES TO REVIEW
+-- Large month-to-month changes at the same market.
+--   LARGE CHANGE = absolute percentage change >= p_threshold_pct
+--                  (default 20 %, inclusive; percentage = 100 * (price -
+--                  previous price) / previous price).
+-- LAG runs over the months that HAVE a price, so the "previous" row may be
+-- several months back when a month is missing.  The WHERE clause keeps only
+-- pairs that are exactly one calendar month apart: two months separated by
+-- a missing month are never compared.  p_market_ids = NULL means all markets.
+-- =====================================================================
+CREATE FUNCTION rpt_large_changes(
+    p_market_ids    int[],
+    p_commodity_id  int,
+    p_unit          text,
+    p_pricetype     text,
+    p_currency      text,
+    p_flags         text[],
+    p_from          date,
+    p_to            date,
+    p_threshold_pct numeric DEFAULT 20,
+    p_origin        text    DEFAULT 'WFP')
+RETURNS TABLE (market_id int, market_name text, prev_month date, curr_month date,
+               prev_price numeric, curr_price numeric,
+               abs_change numeric, pct_change numeric, direction text, threshold_pct numeric,
+               prev_obs bigint, curr_obs bigint)
+LANGUAGE sql STABLE AS $$
+    WITH monthly AS (
+        SELECT * FROM fn_monthly_series_price(p_market_ids, p_commodity_id, p_unit, p_pricetype,
+                                              p_currency, p_flags, p_from, p_to, p_origin) x
+        WHERE  x.price IS NOT NULL
+    ),
+    lagged AS (
+        SELECT  mo.market_id, mo.obs_month, mo.price, mo.observation_id,
+                LAG(mo.obs_month)      OVER w AS prev_month,
+                LAG(mo.price)          OVER w AS prev_price,
+                LAG(mo.observation_id) OVER w AS prev_obs
+        FROM    monthly mo
+        WINDOW  w AS (PARTITION BY mo.market_id ORDER BY mo.obs_month)
+    )
+    SELECT  l.market_id,
+            mk.market_name,
+            l.prev_month,
+            l.obs_month,
+            l.prev_price,
+            l.price,
+            l.price - l.prev_price,                                        -- absolute change (price units)
+            round(100 * (l.price - l.prev_price) / l.prev_price, 2),       -- percentage change
+            CASE WHEN l.price > l.prev_price THEN 'Increase' ELSE 'Decrease' END,
+            p_threshold_pct,
+            l.prev_obs,
+            l.observation_id
+    FROM    lagged l
+    JOIN    market mk ON mk.market_id = l.market_id
+    WHERE   l.prev_month = (l.obs_month - interval '1 month')::date        -- consecutive calendar months only
+      AND   l.prev_price > 0                                               -- percentage needs a positive base
+      AND   abs(100 * (l.price - l.prev_price) / l.prev_price) >= p_threshold_pct
+    ORDER BY l.market_id, l.obs_month
+$$;
+
+
+-- =====================================================================
+-- REPORT 4: COVERAGE
+-- For each market of the selected area (administrative area filter; NULL =
+-- all markets), the number of DISTINCT months with a qualifying price.
+-- Markets are the LEFT side of the join, so a market without any
+-- qualifying observation still appears with 0 months.
+-- One row per selected flag; when more than one flag is selected an extra
+-- row '(any selected flag)' counts months with a price under any of them.
+-- =====================================================================
+CREATE FUNCTION rpt_coverage(
+    p_admin1       text,
+    p_admin2       text,
+    p_commodity_id int,
+    p_unit         text,
+    p_pricetype    text,
+    p_currency     text,
+    p_flags        text[],
+    p_from         date,
+    p_to           date,
+    p_origin       text DEFAULT 'WFP')
+RETURNS TABLE (market_id int, market_name text, admin1 text, admin2 text,
+               priceflag text, months_with_price bigint, months_in_range int)
+LANGUAGE sql STABLE AS $$
+    WITH RECURSIVE months(m) AS (
+            SELECT date_trunc('month', p_from::timestamp)::date
+        UNION ALL
+            SELECT (m + interval '1 month')::date FROM months
+            WHERE  m < date_trunc('month', p_to::timestamp)::date
+    ),
+    area AS (
+        SELECT mk.* FROM market mk
+        WHERE  (p_admin1 IS NULL OR mk.admin1 = p_admin1)
+          AND  (p_admin2 IS NULL OR mk.admin2 = p_admin2)
+    ),
+    flags AS (SELECT DISTINCT f AS priceflag FROM unnest(p_flags) AS f),
+    per_flag AS (
+        SELECT  a.market_id, fl.priceflag,
+                count(DISTINCT date_trunc('month', o.obs_date::timestamp)::date) AS n_months
+        FROM    area a
+        CROSS JOIN flags fl
+        LEFT JOIN price_observation o
+                ON  o.market_id    = a.market_id
+                AND o.priceflag    = fl.priceflag
+                AND o.commodity_id = p_commodity_id
+                AND o.unit         = p_unit
+                AND o.pricetype    = p_pricetype
+                AND o.currency     = p_currency
+                AND o.origin       = p_origin
+                AND o.obs_date >= (SELECT min(m) FROM months)
+                AND o.obs_date <  (SELECT max(m) FROM months) + interval '1 month'
+        GROUP BY a.market_id, fl.priceflag
+    ),
+    any_flag AS (
+        SELECT  a.market_id,
+                count(DISTINCT date_trunc('month', o.obs_date::timestamp)::date) AS n_months
+        FROM    area a
+        LEFT JOIN price_observation o
+                ON  o.market_id    = a.market_id
+                AND o.priceflag    = ANY (p_flags)
+                AND o.commodity_id = p_commodity_id
+                AND o.unit         = p_unit
+                AND o.pricetype    = p_pricetype
+                AND o.currency     = p_currency
+                AND o.origin       = p_origin
+                AND o.obs_date >= (SELECT min(m) FROM months)
+                AND o.obs_date <  (SELECT max(m) FROM months) + interval '1 month'
+        GROUP BY a.market_id
+    )
+    SELECT  a.market_id, a.market_name, a.admin1, a.admin2,
+            pf.priceflag, pf.n_months, (SELECT count(*)::int FROM months)
+    FROM    per_flag pf JOIN area a ON a.market_id = pf.market_id
+    UNION ALL
+    SELECT  a.market_id, a.market_name, a.admin1, a.admin2,
+            '(any selected flag)', af.n_months, (SELECT count(*)::int FROM months)
+    FROM    any_flag af JOIN area a ON a.market_id = af.market_id
+    WHERE   cardinality(p_flags) > 1
+    ORDER BY 2, 1, 5
+$$;
