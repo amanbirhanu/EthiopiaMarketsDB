@@ -1,0 +1,45 @@
+
+--- 1. Group rule: months in which the cheaper market changes (Harar vs Shashemene)
++----------+---------+------------------+-----------------+------------+-------------+------------+-------------+
+| Previous | Current | Previous cheaper | Current cheaper | Prev Harar | Prev Shash. | Curr Harar | Curr Shash. |
++----------+---------+------------------+-----------------+------------+-------------+------------+-------------+
+| 2025-09  | 2025-10 | Shashemene       | Harar           | 5000       | 4700        | 4500       | 4600        |
+| 2025-11  | 2025-12 | Harar            | Shashemene      | 4500       | 4700        | 5000       | 4500        |
++----------+---------+------------------+-----------------+------------+-------------+------------+-------------+
+
+--- 2. Source observations behind the chosen results
++--------+------------+------------+---------------+--------+--------+--------+-------+---------+
+| obs_id | date       | market     | commodity     | unit   | type   | flag   | price | csv row |
++--------+------------+------------+---------------+--------+--------+--------+-------+---------+
+| 50333  | 2025-05-15 | Harar      | Maize (white) | 100 KG | Retail | actual | 5000  | 50333   |
+| 54384  | 2025-10-15 | Harar      | Maize (white) | 100 KG | Retail | actual | 4500  | 54384   |
+| 54542  | 2025-10-15 | Shashemene | Maize (white) | 100 KG | Retail | actual | 4600  | 54542   |
++--------+------------+------------+---------------+--------+--------+--------+-------+---------+
+
+3. Case #1 (opened, High) on observation 54384; case #2 (opened, Normal) on observation 50333
+4. Second filing on observation 54384: created=False; existing open case is #1 (priority High, opened by Saron Fiseha Tadesse)
+
+--- 5. Review queue (High first, then oldest first)
++------+----------+---------------------+--------+--------+---------+-------+
+| Case | Priority | Created             | obs_id | Market | Month   | Price |
++------+----------+---------------------+--------+--------+---------+-------+
+| 1    | High     | 2026-12-19 12:25:53 | 54384  | Harar  | 2025-10 | 4500  |
+| 2    | Normal   | 2026-12-19 12:25:53 | 50333  | Harar  | 2025-05 | 5000  |
++------+----------+---------------------+--------+--------+---------+-------+
+
+6. Case #1 resolved: Follow up at 2026-12-19 12:25:53
+
+--- 7a. What the analyst sees: case status and decision
++------+----------+----------+--------+---------+-------+-----------+------------------------------------------+----------------------+
+| Case | Status   | Priority | Market | Month   | Price | Decision  | Decision reason                          | Resolved by          |
++------+----------+----------+--------+---------+-------+-----------+------------------------------------------+----------------------+
+| 1    | Resolved | High     | Harar  | 2025-10 | 4500  | Follow up | Price change is plausible after the harv | Saron Fiseha Tadesse |
+| 2    | Open     | Normal   | Harar  | 2025-05 | 5000  | -         | -                                        | -                    |
++------+----------+----------+--------+---------+-------+-----------+------------------------------------------+----------------------+
+
+--- 7b. Audit history (written by the database trigger)
++-------+------+----------+-----------+----------------------+--------------+---------------------+
+| Audit | Case | Action   | Decision  | Reviewer             | DB login     | Time                |
++-------+------+----------+-----------+----------------------+--------------+---------------------+
+| 1     | 1    | RESOLVED | Follow up | Saron Fiseha Tadesse | emi_reviewer | 2026-12-19 12:25:53 |
++-------+------+----------+-----------+----------------------+--------------+---------------------+
