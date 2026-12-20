@@ -183,3 +183,131 @@ def test_null_handling(db_full, conns, evidence):
         admin.execute("""INSERT INTO price_observation (origin,obs_date,market_id,commodity_id,unit,priceflag,pricetype,currency,price,usdprice)
                          VALUES ('TEST','2031-01-15',3075,67,'100 KG','actual','Retail','ETB',1,NULL)""")
 
+
+def test_snapshot_loaded_exactly(db_full, conns, evidence):
+    """T-SCH-08 The database holds exactly the course snapshot
+    Expected: 327 markets, 66125 observations (all origin WFP), 96 commodities, no TEST rows.
+    """
+    admin = conns("admin", db_full)
+    counts = {
+        "markets": admin.execute("SELECT count(*) FROM market").fetchone()[0],
+        "observations": admin.execute("SELECT count(*) FROM price_observation").fetchone()[0],
+        "wfp_observations": admin.execute("SELECT count(*) FROM price_observation WHERE origin='WFP'").fetchone()[0],
+        "test_observations": admin.execute("SELECT count(*) FROM price_observation WHERE origin='TEST'").fetchone()[0],
+        "commodities": admin.execute("SELECT count(*) FROM commodity").fetchone()[0],
+    }
+    evidence(str(counts))
+    assert counts == {"markets": 327, "observations": 66125, "wfp_observations": 66125,
+                      "test_observations": 0, "commodities": 96}
+
+
+def test_group_assignment_ids_match_csv(db_full, conns, evidence):
+    """T-SCH-09 The assigned source IDs match the supplied CSV files
+    Expected: commodity 67 = Maize (white) in 100 KG, market 3075 = Harar, market 488 = Shashemene (CSV and database agree).
+    """
+    names = {}
+    for _, row in helpers.csv_rows():
+        if row["commodity"] == "Maize (white)":
+            names["commodity_id"] = row["commodity_id"]
+            names["unit"] = row["unit"]
+        if row["market"] in ("Harar", "Shashemene"):
+            names[row["market"]] = row["market_id"]
+    admin = conns("admin", db_full)
+    db_names = dict(admin.execute("SELECT market_id, market_name FROM market WHERE market_id IN (3075, 488)").fetchall())
+    commodity = admin.execute("SELECT commodity_name FROM commodity WHERE commodity_id = 67").fetchone()[0]
+    evidence(f"CSV: {names}; database: markets={db_names}, commodity 67={commodity}")
+    assert names == {"commodity_id": "67", "unit": "100 KG", "Harar": "3075", "Shashemene": "488"}
+    assert db_names == {3075: "Harar", 488: "Shashemene"} and commodity == "Maize (white)"
+
+
+# ----------------------------------------------------------------------
+# Functional dependencies and attribute closures (docs/normalization.md)
+# ----------------------------------------------------------------------
+ATTRIBUTES = {"date", "market_id", "market", "admin1", "admin2", "latitude", "longitude", "commodity_id",
+              "commodity", "category", "unit", "pricetype", "currency", "priceflag", "price", "usdprice"}
+FDS = [
+    ({"market_id"}, {"market", "admin1", "admin2", "latitude", "longitude"}),
+    ({"commodity_id"}, {"commodity", "category"}),
+    ({"date", "market_id", "commodity_id", "unit", "pricetype", "currency", "priceflag"}, {"price", "usdprice"}),
+]
+
+
+def closure(attributes: set, fds) -> set:
+    result = set(attributes)
+    changed = True
+    while changed:
+        changed = False
+        for left, right in fds:
+            if left <= result and not right <= result:
+                result |= right
+                changed = True
+    return result
+
+
+def test_functional_dependencies_and_keys(db_full, conns, evidence):
+    """T-SCH-10 Functional dependencies hold in the data and give the candidate key
+    Expected: FDs market_id->market data, commodity_id->name/category and key->price hold in all 66125 rows; closure of the key is every attribute and no proper subset of the key determines all attributes.
+    """
+    admin = conns("admin", db_full)
+    # Check each FD on the real rows (no counter-example = holds in this snapshot)
+    violations = {
+        "market_id -> market,admin1,admin2,lat,lon": admin.execute("""
+            SELECT count(*) FROM (SELECT market_id FROM v_observation_detail GROUP BY market_id
+                                  HAVING count(DISTINCT (market_name, admin1, admin2)) > 1) x""").fetchone()[0],
+        "commodity_id -> commodity,category": admin.execute("""
+            SELECT count(*) FROM (SELECT commodity_id FROM v_observation_detail GROUP BY commodity_id
+                                  HAVING count(DISTINCT (commodity_name, category)) > 1) x""").fetchone()[0],
+        "key -> price,usdprice": admin.execute("""
+            SELECT count(*) FROM (SELECT 1 FROM price_observation GROUP BY obs_date, market_id, commodity_id,
+                                  unit, pricetype, currency, priceflag
+                                  HAVING count(DISTINCT (price, usdprice)) > 1) x""").fetchone()[0],
+    }
+    key = FDS[2][0]
+    full = closure(key, FDS)
+    proper_subsets_that_are_keys = []
+    for size in range(1, len(key)):
+        for subset in combinations(sorted(key), size):
+            if closure(set(subset), FDS) == ATTRIBUTES:
+                proper_subsets_that_are_keys.append(subset)
+    evidence(f"FD violations (0 = holds): {violations}\n"
+             f"closure(key) = {sorted(full)}\nclosure(key) == all attributes: {full == ATTRIBUTES}\n"
+             f"proper subsets of the key that are keys: {proper_subsets_that_are_keys}")
+    assert all(v == 0 for v in violations.values())
+    assert full == ATTRIBUTES
+    assert proper_subsets_that_are_keys == []
+    assert closure({"market_id"}, FDS) == {"market_id", "market", "admin1", "admin2", "latitude", "longitude"}
+    assert closure({"commodity_id"}, FDS) == {"commodity_id", "commodity", "category"}
+
+
+def test_decomposition_is_lossless(db_full, conns, evidence):
+    """T-SCH-11 Joining market, commodity and price_observation gives back every row of the original price file
+    Expected: all 66125 rows of wfp_food_prices_eth.csv are reproduced field by field (16 columns) by the natural join of the three tables, and the join returns no extra rows.
+    """
+    admin = conns("admin", db_full)
+    rows = admin.execute("""SELECT o.source_row, o.obs_date, m.admin1, m.admin2, m.market_name, o.market_id, m.latitude, m.longitude,
+                                   c.category, c.commodity_name, o.commodity_id, o.unit, o.priceflag, o.pricetype, o.currency,
+                                   o.price, o.usdprice
+                            FROM price_observation o
+                            JOIN market m ON m.market_id = o.market_id
+                            JOIN commodity c ON c.commodity_id = o.commodity_id
+                            WHERE o.origin = 'WFP'""").fetchall()
+    by_row = {r[0]: r for r in rows}
+
+    def num(text):
+        return Decimal(text) if text != "" else None
+
+    def text(value):
+        return value if value != "" else None
+
+    compared = mismatches = 0
+    for number, line in helpers.csv_rows():
+        expected = (dt.date.fromisoformat(line["date"]), text(line["admin1"]), text(line["admin2"]), line["market"],
+                    int(line["market_id"]), num(line["latitude"]), num(line["longitude"]), line["category"], line["commodity"],
+                    int(line["commodity_id"]), line["unit"], line["priceflag"], line["pricetype"], line["currency"],
+                    num(line["price"]), num(line["usdprice"]))
+        actual = by_row.get(number)
+        compared += 1
+        if actual is None or tuple(actual[1:]) != expected:
+            mismatches += 1
+    evidence(f"{compared} CSV rows compared with the 3-table join ({len(rows)} joined rows, 16 columns each); mismatches: {mismatches}")
+    assert compared == 66125 and len(rows) == 66125 and mismatches == 0
