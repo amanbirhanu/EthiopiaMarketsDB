@@ -1,0 +1,99 @@
+EXPLAIN (ANALYZE, BUFFERS) comparison - report 3 'Changes to review' core query
+Parameters (fixed): {'commodity_id': 67, 'unit': '100 KG', 'pricetype': 'Retail', 'currency': 'ETB', 'flag': 'actual', 'first': '2025-01-01', 'end_exclusive': '2026-01-01', 'threshold': 20}
+price_observation: 66125 rows, table 6448 kB, index 872 kB
+
+=== BEFORE: no idx_obs_series_date ===
+Sort  (cost=2839.95..2839.96 rows=1 width=136) (actual time=6.437..6.440 rows=36 loops=1)
+  Sort Key: m.market_name, l.obs_month
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=878
+  ->  Nested Loop  (cost=2822.48..2839.94 rows=1 width=136) (actual time=5.405..6.421 rows=36 loops=1)
+        Buffers: shared hit=878
+        ->  Subquery Scan on l  (cost=2822.33..2831.73 rows=1 width=76) (actual time=5.397..6.365 rows=36 loops=1)
+              Filter: ((l.prev_price > '0'::numeric) AND (l.prev_month = ((l.obs_month - '1 mon'::interval))::date) AND (abs((('100'::numeric * (l.price - l.prev_price)) / l.prev_price)) >= '20'::numeric))
+              Rows Removed by Filter: 634
+              Buffers: shared hit=806
+              ->  WindowAgg  (cost=2822.33..2831.63 rows=3 width=76) (actual time=5.387..6.113 rows=670 loops=1)
+                    Buffers: shared hit=806
+                    ->  Incremental Sort  (cost=2822.33..2831.57 rows=3 width=40) (actual time=5.383..5.819 rows=670 loops=1)
+                          Sort Key: monthly.market_id, monthly.obs_month
+                          Presorted Key: monthly.market_id
+                          Full-sort Groups: 19  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
+                          Buffers: shared hit=806
+                          ->  Subquery Scan on monthly  (cost=2817.77..2831.43 rows=3 width=40) (actual time=5.357..5.680 rows=670 loops=1)
+                                Buffers: shared hit=806
+                                ->  GroupAggregate  (cost=2817.77..2831.40 rows=3 width=48) (actual time=5.357..5.618 rows=670 loops=1)
+                                      Group Key: o.market_id, (date_trunc('month'::text, (o.obs_date)::timestamp without time zone))
+                                      Filter: (count(*) = 1)
+                                      Buffers: shared hit=806
+                                      ->  Sort  (cost=2817.77..2819.15 rows=554 width=21) (actual time=5.351..5.383 rows=670 loops=1)
+                                            Sort Key: o.market_id, (date_trunc('month'::text, (o.obs_date)::timestamp without time zone))
+                                            Sort Method: quicksort  Memory: 61kB
+                                            Buffers: shared hit=806
+                                            ->  Seq Scan on price_observation o  (cost=0.00..2792.52 rows=554 width=21) (actual time=3.434..5.181 rows=670 loops=1)
+                                                  Filter: ((obs_date >= '2025-01-01'::date) AND (obs_date < '2026-01-01'::date) AND (commodity_id = 67) AND (unit = '100 KG'::text) AND (pricetype = 'Retail'::text) AND (currency = 'ETB'::text) AND (priceflag = 'actual'::text) AND (origin = 'WFP'::text))
+                                                  Rows Removed by Filter: 65455
+                                                  Buffers: shared hit=806
+        ->  Index Scan using pk_market on market m  (cost=0.15..8.17 rows=1 width=36) (actual time=0.001..0.001 rows=1 loops=36)
+              Index Cond: (market_id = l.market_id)
+              Buffers: shared hit=72
+Planning Time: 0.207 ms
+Execution Time: 6.470 ms
+
+=== AFTER: idx_obs_series_date created, ANALYZE run ===
+Sort  (cost=809.79..809.79 rows=1 width=136) (actual time=1.454..1.457 rows=36 loops=1)
+  Sort Key: m.market_name, l.obs_month
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=184
+  ->  Nested Loop  (cost=801.54..809.78 rows=1 width=136) (actual time=0.748..1.438 rows=36 loops=1)
+        Buffers: shared hit=184
+        ->  Subquery Scan on l  (cost=801.40..801.56 rows=1 width=76) (actual time=0.742..1.381 rows=36 loops=1)
+              Filter: ((l.prev_price > '0'::numeric) AND (l.prev_month = ((l.obs_month - '1 mon'::interval))::date) AND (abs((('100'::numeric * (l.price - l.prev_price)) / l.prev_price)) >= '20'::numeric))
+              Rows Removed by Filter: 634
+              Buffers: shared hit=112
+              ->  WindowAgg  (cost=801.40..801.46 rows=3 width=76) (actual time=0.732..1.115 rows=670 loops=1)
+                    Buffers: shared hit=112
+                    ->  Sort  (cost=801.40..801.40 rows=3 width=40) (actual time=0.728..0.763 rows=670 loops=1)
+                          Sort Key: monthly.market_id, monthly.obs_month
+                          Sort Method: quicksort  Memory: 51kB
+                          Buffers: shared hit=112
+                          ->  Subquery Scan on monthly  (cost=794.90..801.37 rows=3 width=40) (actual time=0.419..0.583 rows=670 loops=1)
+                                Buffers: shared hit=112
+                                ->  HashAggregate  (cost=794.90..801.34 rows=3 width=48) (actual time=0.418..0.520 rows=670 loops=1)
+                                      Group Key: o.market_id, date_trunc('month'::text, (o.obs_date)::timestamp without time zone)
+                                      Filter: (count(*) = 1)
+                                      Batches: 1  Memory Usage: 105kB
+                                      Buffers: shared hit=112
+                                      ->  Bitmap Heap Scan on price_observation o  (cost=16.37..789.59 rows=531 width=21) (actual time=0.033..0.258 rows=670 loops=1)
+                                            Recheck Cond: ((commodity_id = 67) AND (unit = '100 KG'::text) AND (pricetype = 'Retail'::text) AND (currency = 'ETB'::text) AND (priceflag = 'actual'::text) AND (obs_date >= '2025-01-01'::date) AND (obs_date < '2026-01-01'::date))
+                                            Filter: (origin = 'WFP'::text)
+                                            Heap Blocks: exact=109
+                                            Buffers: shared hit=112
+                                            ->  Bitmap Index Scan on idx_obs_series_date  (cost=0.00..16.24 rows=531 width=0) (actual time=0.020..0.020 rows=670 loops=1)
+                                                  Index Cond: ((commodity_id = 67) AND (unit = '100 KG'::text) AND (pricetype = 'Retail'::text) AND (currency = 'ETB'::text) AND (priceflag = 'actual'::text) AND (obs_date >= '2025-01-01'::date) AND (obs_date < '2026-01-01'::date))
+                                                  Buffers: shared hit=3
+        ->  Index Scan using pk_market on market m  (cost=0.15..8.17 rows=1 width=36) (actual time=0.001..0.001 rows=1 loops=36)
+              Index Cond: (market_id = l.market_id)
+              Buffers: shared hit=72
+Planning Time: 0.197 ms
+Execution Time: 1.491 ms
+
+Execution times over 7 runs after one warm-up (ms):
+  before: median 6.896  min 6.470  all [7.239, 7.082, 6.938, 6.896, 6.671, 6.624, 6.47]
+  after : median 1.478  min 1.391  all [1.519, 1.411, 1.457, 1.391, 1.804, 1.478, 1.491]
+
+Result rows before: 36  after: 36
+Result SHA-256 before: f70d1cdfd873ee1a739e32f05a2809ddf498ec50065173a4b19558697bb63bf7
+Result SHA-256 after : f70d1cdfd873ee1a739e32f05a2809ddf498ec50065173a4b19558697bb63bf7
+Identical results: True
+Same rows as the stored report function rpt_large_changes: True
+
+=== Index present, but a sequential scan is still chosen (86 % of the rows qualify) ===
+Aggregate  (cost=1916.93..1916.94 rows=1 width=40) (actual time=13.973..13.973 rows=1 loops=1)
+  Buffers: shared hit=806
+  ->  Seq Scan on price_observation  (cost=0.00..1632.56 rows=56872 width=5) (actual time=0.078..7.972 rows=56971 loops=1)
+        Filter: (pricetype = 'Retail'::text)
+        Rows Removed by Filter: 9154
+        Buffers: shared hit=806
+Planning Time: 0.044 ms
+Execution Time: 13.986 ms

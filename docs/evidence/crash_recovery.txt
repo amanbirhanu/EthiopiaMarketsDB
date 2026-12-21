@@ -1,0 +1,30 @@
+== 0. throw-away copy of 'ethiomarket' -> 'emi_crash_demo'
+NOTICE:  database "emi_crash_demo" does not exist, skipping
+== 1. CHECKPOINT, then note the log position
+Database cluster state:               in production
+Latest checkpoint's REDO location:    0/E536CAC8
+== 2. resolve a case through the application code and COMMIT
+committed: case #4 resolved; WAL position now: 0/E5373720
+== 3. CRASH: pg_ctl stop -m immediate (no shutdown checkpoint)
+waiting for server to shut down.... done
+server stopped
+Database cluster state:               in production
+== 4. start the server again: automatic recovery replays the WAL
+waiting for server to start.... done
+server started
+2026-12-19 12:26:06.509 EST [2426] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-19 12:26:06.510 EST [2426] LOG:  redo starts at 0/E536CAC8
+2026-12-19 12:26:06.511 EST [2426] LOG:  redo done at 0/E53736F8 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-12-19 12:26:06.518 EST [2423] LOG:  database system is ready to accept connections
+== 5. the committed resolution and its audit record survived
+ case_id |  status  | decision |  resolved_by  
+---------+----------+----------+---------------
+       4 | Resolved | Keep     | Demo Reviewer
+(1 row)
+
+ audit_id | case_id |  action  | decision |   reviewer    |   db_user    
+----------+---------+----------+----------+---------------+--------------
+        2 |       4 | RESOLVED | Keep     | Demo Reviewer | emi_reviewer
+(1 row)
+
+CRASH RECOVERY VERIFIED: resolution and audit record present after the crash

@@ -1,0 +1,33 @@
+== 1. pg_dump (custom format) of 'ethiomarket' -> backups/ethiomarket_20261219_122557.dump
+-rw-r--r-- 1 root root 882824 Dec 19 12:25 backups/ethiomarket_20261219_122557.dump
+== 2. create the second database 'ethiomarket_restored' and pg_restore into it
+== 3. compare row counts
+PASS  rows in market (source=327, restored=327)
+PASS  rows in commodity (source=96, restored=96)
+PASS  rows in import_batch (source=2, restored=2)
+PASS  rows in import_rejection (source=0, restored=0)
+PASS  rows in price_observation (source=66125, restored=66125)
+PASS  rows in review_case (source=2, restored=2)
+PASS  rows in review_audit (source=1, restored=1)
+PASS  rows in mv_series_monthly_summary (source=7741, restored=7741)
+== 4. compare the review history query output
+PASS  review history (md5 of output) (source=cbd9c341b97bdb60703c5a14a3f8bdd7, restored=cbd9c341b97bdb60703c5a14a3f8bdd7)
+PASS  audit history (md5 of output) (source=243baf0efa7246375e4618ff869d7569, restored=243baf0efa7246375e4618ff869d7569)
+-- review history in the restored database:
+1 | Resolved | High | 54384 | Harar price fell from 5000 to 4500 ETB (2025-09 to 2025-10) and made Harar the cheaper market. Related observation: Shashemene 2025-10 = 4600 (observation 54542). Confirm before publishing the comparison. | Follow up | Price change is plausible after the harvest but needs a call to the enumerator. | Saron Fiseha Tadesse | 2026-12-19 12:25:53.722783-05
+2 | Open | Normal | 50333 | Equal prices in 2025-05 (Harar 5000 = Shashemene 5000): no cheaper market. Check that the Harar entry was not copied from April. |  |  |  | 
+== 5. important constraints and database objects were restored
+PASS  constraints (PK/FK/UNIQUE/CHECK) (source=35, restored=35)
+PASS  constraint names (source=3e6a2d6fa607b7fae9968fe279f21f7c, restored=3e6a2d6fa607b7fae9968fe279f21f7c)
+PASS  indexes (incl. partial unique one-open-case index) (source=93a1ce30c47d71bf5709e00082df12ff, restored=93a1ce30c47d71bf5709e00082df12ff)
+PASS  user triggers (source=32a0d387c42538ccfa62d8d2d09f17d0, restored=32a0d387c42538ccfa62d8d2d09f17d0)
+PASS  views + materialized views (source=4/1, restored=4/1)
+PASS  functions (reports, triggers, grant_database_access) (source=14, restored=14)
+PASS  database CONNECT privileges (ACL, source vs restored) (source={postgres=CTc/postgres,emi_analyst=c/postgres,emi_reviewer=c/postgres,emi_importer=Tc/postgres}, restored={postgres=CTc/postgres,emi_analyst=c/postgres,emi_reviewer=c/postgres,emi_importer=Tc/postgres})
+PASS  table privileges (grants) (source=33, restored=33)
+== 6. restored triggers and constraints still enforce the rules
+PASS  modifying a source observation is rejected in the restored database
+PASS  truncating the audit table is rejected in the restored database
+PASS  deleting audit rows is rejected in the restored database
+
+BACKUP AND RESTORE VERIFIED
