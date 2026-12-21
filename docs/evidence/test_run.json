@@ -1,0 +1,1611 @@
+[
+ {
+  "id": "T-APP-01",
+  "description": "Every menu item 1-11 can be reached and exit works",
+  "expected": "each item shows its own heading, the program returns to the menu after each one, '0' says Goodbye and the loop ends without an exception.",
+  "outcome": "PASS",
+  "evidence": [
+   "39 scripted answers consumed; headings found: 12 of 12; menu shown 12 times"
+  ],
+  "nodeid": "tests/test_app.py::test_menu_navigation_reaches_every_item",
+  "error": "",
+  "duration": 0.17
+ },
+ {
+  "id": "T-APP-02",
+  "description": "Menu 4 prints the group-rule result with the trace to source rows",
+  "expected": "ties in 2025-05 and 2025-07, two detected changes (2025-09 to 2025-10 Shashemene to Harar and 2025-11 to 2025-12 Harar to Shashemene) equal to the independent CSV calculation, and a trace with obs_id, csv file and csv row.",
+  "outcome": "PASS",
+  "evidence": [
+   "detected changes line: Detected changes           : 2; tie rows: 2025-05, 2025-07; expected from CSV: [('2025-09', '2025-10', 'Shashemene', 'Harar'), ('2025-11', '2025-12', 'Harar', 'Shashemene')]"
+  ],
+  "nodeid": "tests/test_app.py::test_group_rule_output_through_the_menu",
+  "error": "",
+  "duration": 0.19
+ },
+ {
+  "id": "T-APP-03",
+  "description": "Invalid input is rejected with a clear message and cannot reach the SQL",
+  "expected": "bad menu numbers, bad months, thresholds, ids and empty text give messages (no traceback); market text and reason text containing SQL are treated as plain text; all tables still exist with the same row counts.",
+  "outcome": "PASS",
+  "evidence": [
+   "messages shown: ['Cancelled; nothing was changed', 'No market matches', 'Not a valid choice', 'Please choose a number from the menu.', 'first month must not be after', 'is not a month', 'is not a number', 'is not a valid month', 'must be a whole number', 'must not be empty', 'threshold must be']\nrow counts before={'market': 327, 'price_observation': 66125, 'review_case': 0, 'review_audit': 0} after={'market': 327, 'price_observation': 66125, 'review_case': 1, 'review_audit': 0}; stored reason=[(\"'); DROP TABLE review_case; --\",)]"
+  ],
+  "nodeid": "tests/test_app.py::test_input_validation_and_sql_injection",
+  "error": "",
+  "duration": 0.12
+ },
+ {
+  "id": "T-APP-04",
+  "description": "Missing password, wrong password and unreachable server give clear messages without leaking secrets",
+  "expected": "a 'Problem:' / 'Cannot reach the database' message for each case, the program stays usable and exits normally, and no password value appears anywhere in the output.",
+  "outcome": "PASS",
+  "evidence": [
+   "missing password: Problem: EMI_REVIEWER_PASSWORD is not set. Copy .env.example to .env and fill in the passwords (see README).\nwrong password: Problem: Cannot reach the database. Check that PostgreSQL is running and that the settings in .env are right. (connection failed: connection to server\nunreachable server: Problem: Cannot reach the database. Check that PostgreSQL is running and that the settings in .env are right. (connection failed: connection to server"
+  ],
+  "nodeid": "tests/test_app.py::test_connection_errors_are_explained_and_secret_free",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-APP-05",
+  "description": "Database and workflow errors become readable messages and leave the data unchanged",
+  "expected": "unknown case and unknown observation are reported, a wrong database role gets 'Permission denied by PostgreSQL', a failed import (checksum) prints 'Import failed (nothing was saved)' and leaves the empty database empty.",
+  "outcome": "PASS",
+  "evidence": [
+   "unknown case -> Input problem: Case 999999 does not exist.\nunknown observation -> Input problem: Observation 999999999 does not exist.\nwrong role -> Problem: Permission denied by PostgreSQL: permission denied for table review_case. Your database role is not allowed to do this.\nfailed import -> Import failed (nothing was saved): wfp_markets_eth.csv: SHA-256 29fa06eb154939881f9e84990fbad54b15bebd75b55b36c62bcb68393e3\nrows after failed import: markets=0 observations=0"
+  ],
+  "nodeid": "tests/test_app.py::test_error_handling_in_the_menus",
+  "error": "",
+  "duration": 0.19
+ },
+ {
+  "id": "T-APP-06",
+  "description": "Empty results are explained, not shown as blanks or zeros",
+  "expected": "an empty database shows '(no rows)' and '0 open case(s)'; a market without prices shows 12 MISSING months and no change, never a price of 0.",
+  "outcome": "PASS",
+  "evidence": [
+   "empty database: 4 x '(no rows)', '0 open case(s).' shown\nmarket 3062 has no prices: 12 rows, 12 month(s) with a missing price (a missing price is not zero).; No change of the cheaper market was found in this selection.; 0 change(s) found."
+  ],
+  "nodeid": "tests/test_app.py::test_empty_and_no_data_results",
+  "error": "",
+  "duration": 0.09
+ },
+ {
+  "id": "T-APP-07",
+  "description": "The review workflow works end to end from the menus, including duplicates and a second resolution",
+  "expected": "a High case is opened by searching market and month, a duplicate returns the same open case without creating another, the queue lists it, it is resolved once with one audit row, a second attempt says it is already resolved, and menus 10 and 11 show the audit and the decision.",
+  "outcome": "PASS",
+  "evidence": [
+   "cases in DB: [(1, 'Resolved', 'High', 'Follow up', 'Saron')]\naudit rows in DB: [(1, 'RESOLVED', 'Follow up', 'Saron', 'emi_reviewer')]\nObservation 54384 already has an open case: #1 (priority High, opened by Saron on 2026-12-19 12:31).\nNot resolved again: Case 1 is already resolved: decision 'Follow up' by Saron at 2026-12-19 12:31:01. No second audit record was written."
+  ],
+  "nodeid": "tests/test_app.py::test_review_workflow_through_the_menus",
+  "error": "",
+  "duration": 0.16
+ },
+ {
+  "id": "T-APP-08",
+  "description": "Menu 1 imports into an empty database and a second run changes nothing",
+  "expected": "declining imports nothing; the first run inserts 327 markets and 66125 observations (0 rejected) and refreshes the summary; the second run inserts 0, reports 66125 existing and keeps the review case and audit history.",
+  "outcome": "PASS",
+  "evidence": [
+   "first run : Inserted            : 327 | Rejected            : 0 | Inserted            : 66125 | Rejected            : 0\nsecond run: Inserted            : 0 | Already existing    : 327 | Rejected            : 0 | Inserted            : 0 | Already existing    : 66125 | Rejected            : 0\nafter second run: observations=66125 cases=1 audit rows=1 summary rows=7741"
+  ],
+  "nodeid": "tests/test_app.py::test_import_through_the_menu_is_repeatable",
+  "error": "",
+  "duration": 4.94
+ },
+ {
+  "id": "T-APP-09",
+  "description": "Static check: no SQL text in src/ is built from user input",
+  "expected": "every execute/query call in src/ receives a plain string literal as its SQL (no f-string, concatenation, % or .format), and the only pass-through is db.query itself.",
+  "outcome": "PASS",
+  "evidence": [
+   "40 SQL call sites checked in src/*.py; non-literal SQL: none"
+  ],
+  "nodeid": "tests/test_app.py::test_sql_is_always_parameterised",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-APP-10",
+  "description": "The program never prints credentials and .env.example only holds placeholders",
+  "expected": "the transcript of a full session contains none of the configured passwords; .env.example has no real password; .env is ignored by git.",
+  "outcome": "PASS",
+  "evidence": [
+   "4 configured passwords checked against a 3306-character transcript and .env.example: leaked=0\n.env.example password values: ['change-me', 'change-me-analyst', 'change-me-reviewer', 'change-me-importer']\n.env ignored: True"
+  ],
+  "nodeid": "tests/test_app.py::test_no_secrets_in_cli_output_or_example_file",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-TXN-01",
+  "description": "Resolving through the application writes one audit record with case, reviewer, action and time",
+  "expected": "one audit row: action RESOLVED, the decision, reason, reviewer name, database login emi_reviewer and the resolution time.",
+  "outcome": "PASS",
+  "evidence": [
+   "audit rows for case #1: [('RESOLVED', 'Follow up', 'check with enumerator', 'Saron Fiseha', 'emi_reviewer', datetime.datetime(2026, 12, 19, 12, 31, 6, 581239, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))]"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_audit_written_for_application_resolution",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-TXN-02",
+  "description": "A resolution made with plain SQL (not the application) is audited too",
+  "expected": "an UPDATE typed in a psql-like session by the reviewer role and by the administrator each produce one audit row with the real login.",
+  "outcome": "PASS",
+  "evidence": [
+   "reviewer SQL -> [('RESOLVED', 'Keep', 'manual SQL', 'Someone', 'emi_reviewer', datetime.datetime(2026, 12, 19, 12, 31, 6, 607446, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))]\nadministrator SQL -> [('RESOLVED', 'Keep', 'admin SQL', 'DBA', 'postgres', datetime.datetime(2026, 12, 19, 12, 31, 6, 610253, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))]"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_audit_written_for_resolution_outside_application",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-TXN-03",
+  "description": "One committed resolution gives exactly one audit record, and a duplicate cannot be added",
+  "expected": "exactly 1 audit row; inserting a second RESOLVED audit row for the case violates uq_audit_case_action; reviewer cannot insert audit rows at all.",
+  "outcome": "PASS",
+  "evidence": [
+   "audit rows: 1\nsecond audit row: duplicate key value violates unique constraint \"uq_audit_case_action\"\nreviewer forging an audit row: permission denied for table review_audit"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_no_duplicate_audit_for_one_resolution",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-TXN-04",
+  "description": "The resolution and its audit record become visible together, at commit",
+  "expected": "before COMMIT another session sees the case Open and 0 audit rows; after COMMIT it sees Resolved and 1 audit row.",
+  "outcome": "PASS",
+  "evidence": [
+   "writer inside its transaction sees 1 audit row(s)\nother session before COMMIT: ('Open', 0)\nother session after COMMIT: ('Resolved', 1)"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_resolution_and_audit_commit_together",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-TXN-05",
+  "description": "A failure after the write rolls everything back",
+  "expected": "inside the failing transaction the resolution and audit row exist; after the forced error neither remains (case Open, no decision, 0 audit rows).",
+  "outcome": "PASS",
+  "evidence": [
+   "inside the transaction: case status=Resolved, audit rows=1\nafter the failure: case=('Open', None, None, None, None), audit rows=0"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_rollback_after_write",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-TXN-06",
+  "description": "If the audit record cannot be written, the resolution does not stay committed",
+  "expected": "with a conflicting audit row planted for the case, resolving raises a unique violation and the case is still Open with no decision.",
+  "outcome": "PASS",
+  "evidence": [
+   "resolve failed with: duplicate key value violates unique constraint \"uq_audit_case_action\"\ncase afterwards: ('Open', None, None)"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_audit_failure_undoes_the_resolution",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-TXN-07",
+  "description": "Two connections resolve the same case at the same time: one commit, one audit record",
+  "expected": "the second attempt waits for the row lock (seen in pg_stat_activity), then fails with AlreadyResolved; one resolution and one audit row remain.",
+  "outcome": "PASS",
+  "evidence": [
+   "while A held the lock, B was waiting: backend pid=2858 wait_event_type=Lock wait_event=transactionid query='SELECT status, decision, resolved_by, resolved_at\n          ...'\nB still running before A committed: True\nA result: {'case_id': 8, 'decision': 'Keep', 'resolved_by': 'Reviewer A', 'resolved_at': datetime.datetime(2026, 12, 19, 12, 31, 6, 726812, tzinfo=zoneinfo.ZoneInfo(key='America/New_York'))}\nB result: AlreadyResolved: Case 8 is already resolved: decision 'Keep' by Reviewer A at 2026-12-19 12:31:06.\ncase: ('Resolved', 'Keep', 'Reviewer A'); audit rows: 1"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_concurrent_resolution_through_application",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-TXN-08",
+  "description": "Two plain-SQL sessions (no application, no explicit lock) resolve the same case",
+  "expected": "the second UPDATE waits, then is rejected (guard trigger at READ COMMITTED, serialization failure at REPEATABLE READ); one resolution, one audit row.",
+  "outcome": "PASS",
+  "evidence": [
+   "[READ COMMITTED] B waited: True (wait_event=transactionid)\nB outcome: ObjectNotInPrerequisiteState: review case 9 is already resolved (by A, decision Keep) and cannot be changed\ncase: ('Keep', 'A'); audit rows: 1"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_concurrent_plain_sql_resolution[READ COMMITTED]",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-TXN-08",
+  "description": "Two plain-SQL sessions (no application, no explicit lock) resolve the same case",
+  "expected": "the second UPDATE waits, then is rejected (guard trigger at READ COMMITTED, serialization failure at REPEATABLE READ); one resolution, one audit row.",
+  "outcome": "PASS",
+  "evidence": [
+   "[REPEATABLE READ] B waited: True (wait_event=transactionid)\nB outcome: SerializationFailure: could not serialize access due to concurrent update\ncase: ('Keep', 'A'); audit rows: 1"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_concurrent_plain_sql_resolution[REPEATABLE READ]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-TXN-09",
+  "description": "Eight connections try to resolve one case at the same instant",
+  "expected": "exactly 1 succeeds, 7 get AlreadyResolved, 1 audit row.",
+  "outcome": "PASS",
+  "evidence": [
+   "winner: attempt [7]; AlreadyResolved: 7; other outcomes: []\naudit rows: 1"
+  ],
+  "nodeid": "tests/test_concurrency.py::test_many_simultaneous_resolutions",
+  "error": "",
+  "duration": 0.06
+ },
+ {
+  "id": "T-GR-01",
+  "description": "Group rule on the real Maize (white) 100 KG data equals an independent calculation from the CSV",
+  "expected": "24 qualifying observations (12 per market); ties in May and July; changes Sep>Oct (Shashemene>Harar) and Nov>Dec (Harar>Shashemene); 12 matched, 2 equal, 0 missing, 2 changes.",
+  "outcome": "PASS",
+  "evidence": [
+   "month   Harar  Shashemene  cheaper      status\n2025-01   5400       4000   Shashemene   COMPARED\n2025-02   5500       4100   Shashemene   COMPARED\n2025-03   6000       4000   Shashemene   COMPARED\n2025-04   5000       4000   Shashemene   COMPARED\n2025-05   5000       5000   (none)       EQUAL\n2025-06   5000       4700   Shashemene   COMPARED\n2025-07   5000       5000   (none)       EQUAL\n2025-08   5000       4800   Shashemene   COMPARED\n2025-09   5000       4700   Shashemene   COMPARED\n2025-10   4500       4600   Harar        COMPARED\n2025-11   4500       4700   Harar        COMPARED\n2025-12   5000       4500   Shashemene   COMPARED\nchanges: 2025-09 -> 2025-10 Shashemene -> Harar; 2025-11 -> 2025-12 Harar -> Shashemene\nsummary: matched=12 equal=2 missing=0 changes=2 flags=actual"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_real_data_matches_independent_calculation",
+  "error": "",
+  "duration": 0.19
+ },
+ {
+  "id": "T-GR-02",
+  "description": "Every detected change can be traced to its source observations and CSV rows",
+  "expected": "each change row names 4 observation ids; their stored prices equal the prices shown and their CSV rows match.",
+  "outcome": "PASS",
+  "evidence": [
+   "2025-09 market 3075 price 5000 = obs 53628 = CSV row 53628\n2025-09 market 488 price 4700 = obs 53787 = CSV row 53787\n2025-10 market 3075 price 4500 = obs 54384 = CSV row 54384\n2025-10 market 488 price 4600 = obs 54542 = CSV row 54542\n2025-11 market 3075 price 4500 = obs 55065 = CSV row 55065\n2025-11 market 488 price 4700 = obs 55230 = CSV row 55230\n2025-12 market 3075 price 5000 = obs 55794 = CSV row 55794\n2025-12 market 488 price 4500 = obs 55957 = CSV row 55957"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_real_data_is_traceable",
+  "error": "",
+  "duration": 0.42
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E01 normal change Harar -> Shashemene\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: [('2025-01', '2025-02', 'Harar', 'Shashemene')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E01]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E02 normal change Shashemene -> Harar\n2025-01 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-02 H=4000 S=4500 -> COMPARED cheaper=Harar\nchanges reported: [('2025-01', '2025-02', 'Shashemene', 'Harar')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E02]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E03 equal prices in the current month\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=4500 S=4500 -> EQUAL cheaper=None\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E03]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E04 equal prices in the previous month\n2025-01 H=4500 S=4500 -> EQUAL cheaper=None\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E04]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E05 missing Harar price (no bridge Jan>Mar)\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=None S=4500 -> MISSING_MARKET1 cheaper=None\n2025-03 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E05]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E06 missing Shashemene price (no bridge Jan>Mar)\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=4000 S=None -> MISSING_MARKET2 cheaper=None\n2025-03 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E06]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E07 both prices missing (no bridge Jan>Mar)\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=None S=None -> MISSING_BOTH cheaper=None\n2025-03 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E07]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E08 an additional missing month between two changes\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-03 H=None S=None -> MISSING_BOTH cheaper=None\n2025-04 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-05 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: [('2025-01', '2025-02', 'Harar', 'Shashemene'), ('2025-04', '2025-05', 'Harar', 'Shashemene')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E08]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E09 a tie between two changes\n2025-01 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-03 H=4500 S=4500 -> EQUAL cheaper=None\n2025-04 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-05 H=5000 S=4500 -> COMPARED cheaper=Shashemene\nchanges reported: [('2025-01', '2025-02', 'Harar', 'Shashemene'), ('2025-04', '2025-05', 'Harar', 'Shashemene')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E09]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E10a January has no preceding month in the range\n2025-01 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-03 H=None S=None -> MISSING_BOTH cheaper=None\nchanges reported: none"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E10a]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-03",
+  "description": "Required edge cases of the group rule (E01-E10)",
+  "expected": "SQL reports exactly the listed changes; this equals the independent calculation; a tie or missing month is never bridged.",
+  "outcome": "PASS",
+  "evidence": [
+   "E10b the same data starting in December would report the change\n2024-12 H=4000 S=4500 -> COMPARED cheaper=Harar\n2025-01 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-02 H=5000 S=4500 -> COMPARED cheaper=Shashemene\n2025-03 H=None S=None -> MISSING_BOTH cheaper=None\nchanges reported: [('2024-12', '2025-01', 'Harar', 'Shashemene')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_edge_cases[E10b]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-04",
+  "description": "A tie and a missing price both give no cheaper market but stay distinguishable",
+  "expected": "February is EQUAL with difference 0; March is MISSING_MARKET2 with difference NULL (not 0); both have no cheaper market.",
+  "outcome": "PASS",
+  "evidence": [
+   "Feb: status=EQUAL difference=0 cheaper=None\nMar: status=MISSING_MARKET2 difference=None cheaper=None shashemene price=None\nsummary equal=1 missing=1"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_equal_and_missing_are_different_states",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-05",
+  "description": "Only the selected price flag is included",
+  "expected": "with flag 'actual', an 'aggregate' price in February is ignored, so February is MISSING_MARKET1 and no change is reported through it.",
+  "outcome": "PASS",
+  "evidence": [
+   "February status = MISSING_MARKET1; changes = 0"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_only_selected_flags_are_used",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-GR-06",
+  "description": "Two qualifying observations in one month make that month ambiguous, never compared",
+  "expected": "with flags 'actual' + 'actual,aggregate' February has two Harar prices: status AMBIGUOUS, no change reported; with flag 'actual' only, the Jan>Feb change appears.",
+  "outcome": "PASS",
+  "evidence": [
+   "both flags: Feb status=AMBIGUOUS, changes=0, ambiguous months=1\nflag actual only: Feb status=COMPARED, changes=[('Harar', 'Shashemene'), ('Shashemene', 'Harar')]"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_ambiguous_month_is_not_compared",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-GR-07",
+  "description": "Months outside the selected range are never used",
+  "expected": "December 2024 (data exists) is not compared with January 2025 when the range starts in January; the report has no row for December 2024.",
+  "outcome": "PASS",
+  "evidence": [
+   "rows=[('2025-01', 'COMPARED')], changes=0, months in range=1"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_range_limits_the_comparison",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-GR-08",
+  "description": "The group rule is integrated in report 2: the comparison report agrees with it",
+  "expected": "months where report 2 shows a cheaper market, the rule's monthly step shows the same market; equal months have none.",
+  "outcome": "PASS",
+  "evidence": [
+   "12 month/cheaper-market pairs identical: True"
+  ],
+  "nodeid": "tests/test_group_rule.py::test_group_rule_inside_market_comparison_report",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-IMP-01",
+  "description": "Importing the supplied snapshot into an empty database",
+  "expected": "327 markets and 66125 observations loaded, 0 rejected, 96 commodities created, SHA-256 checked, materialized view filled.",
+  "outcome": "PASS",
+  "evidence": [
+   "Import report: wfp_markets_eth.csv  (markets)\n  SHA-256             : 29fa06eb154939881f9e84990fbad54b15bebd75b55b36c62bcb68393e39880e\n  Rows read           : 327\n  Inserted            : 327\n  Already existing    : 0\n  Rejected            : 0\nImport report: wfp_food_prices_eth.csv  (prices)\n  SHA-256             : 22df31f0f8feeb960baff7aa8addb97c349fe20568f997e12ae660780ae4fc5f\n  Rows read           : 66125\n  Inserted            : 66125\n  Already existing    : 0\n  Rejected            : 0\n  New commodities     : 96\nimport_batch rows: [('markets', 327, 327, 0, 0), ('prices', 66125, 66125, 0, 0)]\nmaterialized view rows: 7741"
+  ],
+  "nodeid": "tests/test_import.py::test_full_valid_import",
+  "error": "",
+  "duration": 3.2
+ },
+ {
+  "id": "T-IMP-02",
+  "description": "A second import of the same snapshot creates no duplicates",
+  "expected": "0 inserted, 66125 reported as already existing, 0 rejected; row counts and source data unchanged.",
+  "outcome": "PASS",
+  "evidence": [
+   "Import report: wfp_markets_eth.csv  (markets)\n  SHA-256             : 29fa06eb154939881f9e84990fbad54b15bebd75b55b36c62bcb68393e39880e\n  Rows read           : 327\n  Inserted            : 0\n  Already existing    : 327\n  Rejected            : 0\nImport report: wfp_food_prices_eth.csv  (prices)\n  SHA-256             : 22df31f0f8feeb960baff7aa8addb97c349fe20568f997e12ae660780ae4fc5f\n  Rows read           : 66125\n  Inserted            : 0\n  Already existing    : 66125\n  Rejected            : 0\n  New commodities     : 0\nobservations before=66125 after=66125; data fingerprint unchanged=True"
+  ],
+  "nodeid": "tests/test_import.py::test_second_import_changes_nothing",
+  "error": "",
+  "duration": 2.3
+ },
+ {
+  "id": "T-IMP-03",
+  "description": "A second import keeps review cases, decisions and audit records",
+  "expected": "cases, decisions and audit rows are byte-identical after re-import; no new audit rows are created.",
+  "outcome": "PASS",
+  "evidence": [
+   "cases before=3, after=3; audit before=1, after=1; identical=True"
+  ],
+  "nodeid": "tests/test_import.py::test_second_import_preserves_review_history",
+  "error": "",
+  "duration": 2.24
+ },
+ {
+  "id": "T-IMP-04",
+  "description": "A normal valid record is loaded with all source values preserved",
+  "expected": "1 row inserted; unit '100 KG', flag 'actual', type 'Retail', currency 'ETB', price 5400 and usdprice 100.5 stored exactly.",
+  "outcome": "PASS",
+  "evidence": [
+   "Import report: prices_test.csv  (prices)\n  SHA-256             : ed9104a42bbc735b80ca0c8a18c328d5e113b788654435324ebc1a7f0a8d523c\n  Rows read           : 1\n  Inserted            : 1\n  Already existing    : 0\n  Rejected            : 0\n  New commodities     : 1\nstored: [(3075, 67, '100 KG', 'actual', 'Retail', 'ETB', Decimal('5400'), Decimal('100.5'), 'WFP', 1)]"
+  ],
+  "nodeid": "tests/test_import.py::test_normal_valid_record",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-05",
+  "description": "A duplicate record in the file is rejected, not silently dropped",
+  "expected": "second identical key is rejected with a reason naming the first row; exactly one row is stored.",
+  "outcome": "PASS",
+  "evidence": [
+   "Import report: prices_test.csv  (prices)\n  SHA-256             : 0d8fbcd6487944f54538e28ccb84acf72b4edc8fe9af17b6def1a8813e818668\n  Rows read           : 2\n  Inserted            : 1\n  Already existing    : 0\n  Rejected            : 1\n  New commodities     : 1\n    - data row 2: duplicate of data row 1 in the same file (same market, commodity, unit, price type, currency, flag and date)\nstored prices: [(Decimal('5400'),)]\nimport_rejection: [(2, 'duplicate of data row 1 in the same file (same market, commodity, unit, price type, currency, flag and date)')]"
+  ],
+  "nodeid": "tests/test_import.py::test_duplicate_record_in_file",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "date='2025-13-45': date '2025-13-45' is not a real calendar date"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[date='2025-13-45']",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "date format DD/MM/YYYY: date '15/01/2025' is not in YYYY-MM-DD format"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[date format DD/MM/YYYY]",
+  "error": "",
+  "duration": 0.56
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "price text: price 'abc' is not a number"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[price text]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "negative price: price -5 is below the allowed minimum 0"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[negative price]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "blank price: price is blank"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[blank price]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "blank unit: unit is blank"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[blank unit]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "currency 4 letters: currency 'BIRR' is not a 3-letter code"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[currency 4 letters]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "unknown market_id: market_id 99999 is not in the market directory"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[unknown market_id]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "market name differs: market name 'Harrar' differs from the directory name 'Harar' for market_id 3075"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[market name differs]",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "area differs from directory: admin area or coordinates of market 3075 differ from the market directory"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[area differs from directory]",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "latitude not a number: latitude 'north' is not a number"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[latitude not a number]",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-06",
+  "description": "Invalid records are rejected with a stated reason",
+  "expected": "the bad row is rejected (reason stored in import_rejection), the valid row beside it is still loaded.",
+  "outcome": "PASS",
+  "evidence": [
+   "commodity_id not a number: commodity_id 'six' is not a whole number"
+  ],
+  "nodeid": "tests/test_import.py::test_invalid_records_rejected[commodity_id not a number]",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-06b",
+  "description": "A record with the wrong number of fields is rejected",
+  "expected": "a short record and a long record are both rejected with a clear reason.",
+  "outcome": "PASS",
+  "evidence": [
+   "record does not have the expected number of fields\nrecord does not have the expected number of fields"
+  ],
+  "nodeid": "tests/test_import.py::test_wrong_field_count_rejected",
+  "error": "",
+  "duration": 0.06
+ },
+ {
+  "id": "T-IMP-07",
+  "description": "Missing optional fields are stored as NULL, not as empty text or 0",
+  "expected": "Bichena has NULL admin1/admin2/latitude/longitude; an observation with blank usdprice has NULL usdprice.",
+  "outcome": "PASS",
+  "evidence": [
+   "market 3060 optional fields=(None, None, None, None); usdprice=None"
+  ],
+  "nodeid": "tests/test_import.py::test_missing_optional_values_become_null",
+  "error": "",
+  "duration": 0.08
+ },
+ {
+  "id": "T-IMP-08",
+  "description": "A file with the wrong columns cannot be imported",
+  "expected": "ImportFailure naming the missing column; the database stays empty.",
+  "outcome": "PASS",
+  "evidence": [
+   "prices_test.csv: unexpected columns. Missing: ['price']; unexpected: ['cost']; observations stored: 0"
+  ],
+  "nodeid": "tests/test_import.py::test_wrong_header_rejected_and_nothing_saved",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-09",
+  "description": "A modified copy of the course snapshot is refused",
+  "expected": "ImportFailure explaining the SHA-256 mismatch.",
+  "outcome": "PASS",
+  "evidence": [
+   "wfp_markets_eth.csv: SHA-256 fba3741ea98f250cb0a1e464ef1e3b670a45c2e10c9d281d453bee54f7dc0834 does not match the course snapshot (29fa06eb154939881f9e84990fbad54b15bebd75b55b36c62bcb68393e39880e). The"
+  ],
+  "nodeid": "tests/test_import.py::test_checksum_mismatch_refused",
+  "error": "",
+  "duration": 0.05
+ },
+ {
+  "id": "T-IMP-10",
+  "description": "A failed import leaves no partial data",
+  "expected": "markets are valid but the price file has a bad header; run_full_import raises and the market table is still empty.",
+  "outcome": "PASS",
+  "evidence": [
+   "markets stored=0, import_batch rows=0 after the failed import"
+  ],
+  "nodeid": "tests/test_import.py::test_import_is_atomic",
+  "error": "",
+  "duration": 0.06
+ },
+ {
+  "id": "T-IMP-11",
+  "description": "A re-imported record with a different price is reported and the stored price is kept",
+  "expected": "stored price stays 5400; the changed record is rejected as a conflict with both prices in the reason.",
+  "outcome": "PASS",
+  "evidence": [
+   "Import report: prices_test.csv  (prices)\n  SHA-256             : 359cf906ad604e14e3deeba41a1ee14086d4e3d985be42d5854e7a53220589da\n  Rows read           : 1\n  Inserted            : 0\n  Already existing    : 0\n  Rejected            : 1\n  New commodities     : 0\n    - data row 1: conflicts with existing observation 1: database price 5400, file price 6000; the existing row was kept\nstored: [(Decimal('5400'),)]"
+  ],
+  "nodeid": "tests/test_import.py::test_conflicting_reimport_reported",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-12",
+  "description": "The monthly-summary materialized view is refreshed by the import",
+  "expected": "before the import the view is empty; right after it, it holds the summary of the imported rows.",
+  "outcome": "PASS",
+  "evidence": [
+   "rows before import=0; summary after import=[(datetime.date(2025, 1, 1), 2, 2, Decimal('4000'), Decimal('5400')), (datetime.date(2025, 2, 1), 1, 1, Decimal('5500'), Decimal('5500'))]"
+  ],
+  "nodeid": "tests/test_import.py::test_materialized_view_refreshed_after_import",
+  "error": "",
+  "duration": 0.07
+ },
+ {
+  "id": "T-IMP-13",
+  "description": "Loaded observations keep their provenance (file and row)",
+  "expected": "for 25 sampled observations the stored values equal the CSV row at the stored source_row.",
+  "outcome": "PASS",
+  "evidence": [
+   "24 observations compared with their CSV rows; all fields identical"
+  ],
+  "nodeid": "tests/test_import.py::test_every_loaded_row_traceable_to_csv",
+  "error": "",
+  "duration": 0.18
+ },
+ {
+  "id": "T-PERF-01",
+  "description": "Execution plan before and after adding idx_obs_series_date",
+  "expected": "without the index the planner scans all of price_observation sequentially; with it, it uses idx_obs_series_date (bitmap index scan). The join with market is unaffected: the filtered result is tiny (36 rows), so both plans join it with the same method (observed: Nested Loop with a primary-key index scan on market).",
+  "outcome": "PASS",
+  "evidence": [
+   "BEFORE (no index): ->  Nested Loop  (cost=2821.75..2839.03 rows=1 width=136) (actual time=5.543..6.621 rows=36 loops=1) | Rows Removed by Filter: 634 | ->  GroupAggregate  (cost=2817.13..2830.49 rows=3 width=48) (actual time=5.484..5.785 rows=670 loops=1) | ->  Seq Scan on price_observation o  (cost=0.00..2792.47 rows=543 width=21) (actual time=3.445..5.294 rows=670 loops=1) | Rows Removed by Filter: 65455 | Execution Time: 6.672 ms\nAFTER  (index)   : ->  Nested Loop  (cost=801.54..809.78 rows=1 width=136) (actual time=0.797..1.421 rows=36 loops=1) | ->  HashAggregate  (cost=794.90..801.34 rows=3 width=48) (actual time=0.447..0.541 rows=670 loops=1) | ->  Bitmap Heap Scan on price_observation o  (cost=16.37..789.59 rows=531 width=21) (actual time=0.041..0.297 rows=670 loops=1) | ->  Bitmap Index Scan on idx_obs_series_date  (cost=0.00..16.24 rows=531 width=0) (actual time=0.025..0.025 rows=670 loops=1) | Execution Time: 1.478 ms\njoin methods: before=['Nested Loop'] after=['Nested Loop']"
+  ],
+  "nodeid": "tests/test_performance.py::test_plans_before_and_after_the_index",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-PERF-02",
+  "description": "The query returns identical results before and after the index",
+  "expected": "same number of rows and same SHA-256 of the result; the result also equals the stored report function rpt_large_changes.",
+  "outcome": "PASS",
+  "evidence": [
+   "rows before=36 after=36\nSHA-256 before=f70d1cdfd873ee1a739e32f05a2809ddf498ec50065173a4b19558697bb63bf7\nSHA-256 after =f70d1cdfd873ee1a739e32f05a2809ddf498ec50065173a4b19558697bb63bf7\nequals rpt_large_changes output: True"
+  ],
+  "nodeid": "tests/test_performance.py::test_identical_results_before_and_after",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-PERF-03",
+  "description": "Cost estimates and actual execution are compared and the sequential scan that remains reasonable is explained",
+  "expected": "buffers read drop with the index; for a query that matches 86 % of the table the planner keeps a sequential scan even though the index exists.",
+  "outcome": "PASS",
+  "evidence": [
+   "total estimated cost: before=2839.05 after=809.79\nbuffers (8 kB pages) touched: before=878 after=184\nexecution time median over 5 runs: before=6.76 ms after=2.36 ms (timings vary from run to run; the plan and buffer counts are the stable evidence)\nbroad query with the index present: Seq Scan chosen; table 6448 kB, index 872 kB"
+  ],
+  "nodeid": "tests/test_performance.py::test_timing_and_cost_comparison",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-PERF-04",
+  "description": "The experiment leaves the database with the index in place",
+  "expected": "idx_obs_series_date exists after the experiment.",
+  "outcome": "PASS",
+  "evidence": [
+   "idx_obs_series_date exists: True"
+  ],
+  "nodeid": "tests/test_performance.py::test_index_is_restored",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REC-01",
+  "description": "pg_dump creates a backup file of the populated database",
+  "expected": "a non-empty custom-format dump file that pg_restore can list.",
+  "outcome": "PASS",
+  "evidence": [
+   "dump size = 882615 bytes; 118 objects in the archive"
+  ],
+  "nodeid": "tests/test_recovery.py::test_backup_created",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-REC-02",
+  "description": "The restored database has the same row counts as the source",
+  "expected": "every table and the materialized view have equal counts (66125 observations, 327 markets, 3 review cases, 1 audit row).",
+  "outcome": "PASS",
+  "evidence": [
+   "market: source=327 restored=327\ncommodity: source=96 restored=96\nimport_batch: source=2 restored=2\nimport_rejection: source=0 restored=0\nprice_observation: source=66125 restored=66125\nreview_case: source=3 restored=3\nreview_audit: source=1 restored=1\nmv_series_monthly_summary: source=7741 restored=7741"
+  ],
+  "nodeid": "tests/test_recovery.py::test_restored_row_counts_match",
+  "error": "",
+  "duration": 0.12
+ },
+ {
+  "id": "T-REC-03",
+  "description": "The review-history query gives identical output in both databases",
+  "expected": "v_review_history and v_audit_history return identical rows (3 cases, 1 audit record) in source and restored copy.",
+  "outcome": "PASS",
+  "evidence": [
+   "restored review history:\n#1 Open High obs 13550 decision=None\n#2 Open Normal obs 14298 decision=None\n#3 Resolved Normal obs 17914 decision=Insufficient evidence\nrestored audit rows: 1; identical to source: True"
+  ],
+  "nodeid": "tests/test_recovery.py::test_review_history_identical",
+  "error": "",
+  "duration": 0.06
+ },
+ {
+  "id": "T-REC-04",
+  "description": "Constraints, indexes, triggers, views, functions and privileges are restored",
+  "expected": "constraint, index and trigger names, view/matview/function counts, table grants and the database CONNECT ACL are identical.",
+  "outcome": "PASS",
+  "evidence": [
+   "constraints: identical=True (49 entries)\nindexes: identical=True (37 entries)\ntriggers: identical=True (7 entries)\nviews: identical=True (4 entries)\nmaterialized views: identical=True (1 entries)\nfunctions: identical=True (14 entries)\ntable grants: identical=True (33 entries)\ndatabase ACL identical after grant_database_access(): True"
+  ],
+  "nodeid": "tests/test_recovery.py::test_constraints_and_objects_restored",
+  "error": "",
+  "duration": 0.13
+ },
+ {
+  "id": "T-REC-05",
+  "description": "The restored database still enforces its rules and roles",
+  "expected": "source observations and audit rows cannot be changed, a second open case is rejected by the restored partial unique index, the reviewer role can still resolve a case, and the audit trigger still fires.",
+  "outcome": "PASS",
+  "evidence": [
+   "UPDATE of a source observation: rejected\nDELETE of audit rows: rejected\nsecond open case on observation 13550: existing case #1 returned (created=False)\nresolved case #1 as reviewer role in the restored copy; audit rows now 2"
+  ],
+  "nodeid": "tests/test_recovery.py::test_restored_database_still_enforces_rules",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-REC-06",
+  "description": "The repository script scripts/backup_restore.sh runs the whole procedure and verifies it",
+  "expected": "exit code 0 and the line 'BACKUP AND RESTORE VERIFIED' with every check PASS.",
+  "outcome": "PASS",
+  "evidence": [
+   "exit code 0; 20 checks PASS, 0 FAIL\nBACKUP AND RESTORE VERIFIED"
+  ],
+  "nodeid": "tests/test_recovery.py::test_backup_restore_script",
+  "error": "",
+  "duration": 3.12
+ },
+ {
+  "id": "T-RPT-01",
+  "description": "Price history shows every month of the range, with missing months as MISSING",
+  "expected": "6 rows for Jan-Jun; March and May have NULL price (not 0) and availability 'Missing'; the other months show their price.",
+  "outcome": "PASS",
+  "evidence": [
+   "2025-01  price=100  Available\n2025-02  price=110  Available\n2025-03  price=None  Missing\n2025-04  price=120  Available\n2025-05  price=None  Missing\n2025-06  price=130  Available"
+  ],
+  "nodeid": "tests/test_reports.py::test_price_history_includes_missing_months",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-02",
+  "description": "The recursive calendar covers the whole range, across years and for partial-month dates",
+  "expected": "2024-11..2025-02 gives 4 months; a single month gives 1; 2025-01-20..2025-03-05 gives Jan, Feb, Mar.",
+  "outcome": "PASS",
+  "evidence": [
+   "across years: ['2024-11', '2024-12', '2025-01', '2025-02']\nsingle month: ['2025-05']\npartial-month dates: ['2025-01', '2025-02', '2025-03']"
+  ],
+  "nodeid": "tests/test_reports.py::test_price_history_recursive_calendar",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-03",
+  "description": "Market comparison returns the matched months with price difference and cheaper market",
+  "expected": "12 matched months; every difference equals (Harar price - Shashemene price) from the CSV; no excluded months; equal months have no cheaper market.",
+  "outcome": "PASS",
+  "evidence": [
+   "2025-01 5400 4000 diff=1400 cheaper=Shashemene MARKET2_CHEAPER\n2025-02 5500 4100 diff=1400 cheaper=Shashemene MARKET2_CHEAPER\n2025-03 6000 4000 diff=2000 cheaper=Shashemene MARKET2_CHEAPER\n2025-04 5000 4000 diff=1000 cheaper=Shashemene MARKET2_CHEAPER\n2025-05 5000 5000 diff=0 cheaper=None EQUAL\n2025-06 5000 4700 diff=300 cheaper=Shashemene MARKET2_CHEAPER\n2025-07 5000 5000 diff=0 cheaper=None EQUAL\n2025-08 5000 4800 diff=200 cheaper=Shashemene MARKET2_CHEAPER\n2025-09 5000 4700 diff=300 cheaper=Shashemene MARKET2_CHEAPER\n2025-10 4500 4600 diff=-100 cheaper=Harar MARKET1_CHEAPER\n2025-11 4500 4700 diff=-200 cheaper=Harar MARKET1_CHEAPER\n2025-12 5000 4500 diff=500 cheaper=Shashemene MARKET2_CHEAPER"
+  ],
+  "nodeid": "tests/test_reports.py::test_market_comparison_real_data",
+  "error": "",
+  "duration": 0.17
+ },
+ {
+  "id": "T-RPT-04",
+  "description": "EXCEPT lists the months that are not matched, with the reason",
+  "expected": "matched = Feb, Mar; excluded = Jan (market 2 missing), Apr (market 1 missing), May (both), Jun (market 2 missing); matched count 2.",
+  "outcome": "PASS",
+  "evidence": [
+   "('2025-01', 'EXCLUDED', 'MISSING_MARKET2', 2)\n('2025-02', 'MATCHED', 'MARKET2_CHEAPER', 2)\n('2025-03', 'MATCHED', 'MARKET1_CHEAPER', 2)\n('2025-04', 'EXCLUDED', 'MISSING_MARKET1', 2)\n('2025-05', 'EXCLUDED', 'MISSING_BOTH', 2)\n('2025-06', 'EXCLUDED', 'MISSING_MARKET2', 2)"
+  ],
+  "nodeid": "tests/test_reports.py::test_except_lists_excluded_months",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-05",
+  "description": "Only observations of the selected series, flag and currency are used",
+  "expected": "extreme noise rows (Wholesale, unit KG, flag aggregate, currency USD) change neither the comparison nor the history.",
+  "outcome": "PASS",
+  "evidence": [
+   "comparison identical with 10 noise rows added: True; history prices: [Decimal('100'), Decimal('110')]"
+  ],
+  "nodeid": "tests/test_reports.py::test_reports_use_consistent_filters",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-RPT-06",
+  "description": "Large changes are detected between consecutive months only",
+  "expected": "20 % threshold flags Jan>Feb +30 %, Feb>Mar -23.08 %, Jun>Jul -50 %; Mar>Apr (+5 %) is below the threshold and Apr>Jun (+281 %) is NOT compared because May is missing.",
+  "outcome": "PASS",
+  "evidence": [
+   "2025-01 -> 2025-02: 100 -> 130  abs=30  pct=30.00 %  Increase  threshold=20 %\n2025-02 -> 2025-03: 130 -> 100  abs=-30  pct=-23.08 %  Decrease  threshold=20 %\n2025-06 -> 2025-07: 400 -> 200  abs=-200  pct=-50.00 %  Decrease  threshold=20 %"
+  ],
+  "nodeid": "tests/test_reports.py::test_large_change_detection",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-07",
+  "description": "A change exactly at the threshold is reported; a smaller one is not",
+  "expected": "100 -> 120 (exactly 20 %) is reported at threshold 20; 100 -> 119.99 is not; at threshold 10 both are.",
+  "outcome": "PASS",
+  "evidence": [
+   "threshold 20 -> [(1, 2)]; threshold 10 -> [(1, 2), (4, 5)]"
+  ],
+  "nodeid": "tests/test_reports.py::test_threshold_is_inclusive",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-08",
+  "description": "LAG is partitioned by market: the last month of one market is never compared with the first of another",
+  "expected": "Harar only has January and Shashemene only February (prices 100 and 300): no change is reported for all markets.",
+  "outcome": "PASS",
+  "evidence": [
+   "changes reported: 0"
+  ],
+  "nodeid": "tests/test_reports.py::test_large_changes_never_cross_markets",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-RPT-09",
+  "description": "Coverage lists every market of the area, including markets with no qualifying month",
+  "expected": "all Somali-region markets of the directory appear; markets without maize prices show 0 months; Harar shows 12 of 12.",
+  "outcome": "PASS",
+  "evidence": [
+   "markets in the directory (Somali)=108; markets in report=108; markets with 0 months=101 e.g. ['Abaqorow', 'Adadle', 'Afdem', 'Araarso']\nHarari area: [('Harar', 'actual', '12 of 12')]"
+  ],
+  "nodeid": "tests/test_reports.py::test_coverage_includes_zero_coverage_markets",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-RPT-10",
+  "description": "With several flags selected, coverage gives a count for each flag",
+  "expected": "actual 3 months, aggregate 2 months, any selected flag 4 distinct months (Mar has both flags).",
+  "outcome": "PASS",
+  "evidence": [
+   "Harar | (any selected flag) | 4 of 12 months\nHarar | actual | 3 of 12 months\nHarar | aggregate | 2 of 12 months"
+  ],
+  "nodeid": "tests/test_reports.py::test_coverage_counts_each_flag",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-11",
+  "description": "Every result observation can be traced to its CSV row",
+  "expected": "the 24 qualifying observations have source_file 'wfp_food_prices_eth.csv' and a source_row whose CSV line has the same date, market and price.",
+  "outcome": "PASS",
+  "evidence": [
+   "24 observations traced, e.g. observation 47544 = CSV row 47544 (2025-01-15, Shashemene, 4000)"
+  ],
+  "nodeid": "tests/test_reports.py::test_observation_view_traces_to_csv",
+  "error": "",
+  "duration": 0.22
+ },
+ {
+  "id": "T-RPT-12",
+  "description": "The materialized view holds the right monthly summary",
+  "expected": "it equals a fresh GROUP BY over the observations in both directions (no row differs); Maize (white) Jun 2025 matches an independent CSV calculation.",
+  "outcome": "PASS",
+  "evidence": [
+   "rows only in view=0, rows only in direct query=0\nMaize (white) 2025-06: view=(58, 58, Decimal('3020'), Decimal('10000'), Decimal('4840.47')), independent CSV calculation=(58, Decimal('3020'), Decimal('10000'), Decimal('4840.47'))"
+  ],
+  "nodeid": "tests/test_reports.py::test_materialized_view_summaries_are_correct",
+  "error": "",
+  "duration": 1.05
+ },
+ {
+  "id": "T-RPT-13",
+  "description": "The materialized view is stale until refreshed, then shows new data",
+  "expected": "a TEST observation is absent from the view before refresh_series_summary() and present afterwards.",
+  "outcome": "PASS",
+  "evidence": [
+   "TEST rows in view: before refresh=0, after refresh=1"
+  ],
+  "nodeid": "tests/test_reports.py::test_materialized_view_refresh",
+  "error": "",
+  "duration": 0.81
+ },
+ {
+  "id": "T-RPT-14",
+  "description": "The reports use the required SQL techniques",
+  "expected": "recursive CTE, window function (LAG), set operation (EXCEPT), subquery, joins (incl. LEFT JOIN), aggregation, a view and a materialized view all exist in the stored reports.",
+  "outcome": "PASS",
+  "evidence": [
+   "recursive CTE (rpt_price_history): yes\nwindow function LAG (rpt_large_changes): yes\nwindow function LAG (rpt_cheaper_market_changes): yes\nset operation EXCEPT (rpt_market_comparison): yes\nsubquery (rpt_market_comparison): yes\nJOIN (rpt_market_comparison): yes\nLEFT JOIN (rpt_coverage): yes\naggregation GROUP BY (fn_monthly_series_price): yes\nCOUNT(DISTINCT) (rpt_coverage): yes\nview: yes\nmaterialized view: yes"
+  ],
+  "nodeid": "tests/test_reports.py::test_required_sql_techniques_present",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-RPT-15",
+  "description": "The relational-algebra form of the comparison gives the same matched months as the report",
+  "expected": "pi(month, p1, p2)(sigma_Harar(O) JOIN_month sigma_Shashemene(O)) returns the same 12 rows as rpt_market_comparison.",
+  "outcome": "PASS",
+  "evidence": [
+   "relational algebra query rows=12, report matched rows=12, identical=True"
+  ],
+  "nodeid": "tests/test_reports.py::test_relational_algebra_matches_sql",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-REV-01",
+  "description": "A reviewer opens a case on a source observation",
+  "expected": "the case stores observation, reason, priority, status Open, creator and a creation timestamp; decision fields are empty.",
+  "outcome": "PASS",
+  "evidence": [
+   "case #1: (531, 'Harar price looks high', 'High', 'Open', 'Saron', datetime.datetime(2026, 12, 19, 12, 31, 26, 708236, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')), None, None, None, None)"
+  ],
+  "nodeid": "tests/test_reviews.py::test_open_case",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-02",
+  "description": "Only one open case per observation; a second filing returns the existing case",
+  "expected": "the second call returns the first case id with created=False and changes nothing; a raw INSERT is rejected by uq_one_open_case_per_observation.",
+  "outcome": "PASS",
+  "evidence": [
+   "first=#2 created=True; second=#2 created=False, reason kept='first reason', priority kept=Normal; open cases=1\nraw INSERT: duplicate key value violates unique constraint \"uq_one_open_case_per_observation\""
+  ],
+  "nodeid": "tests/test_reviews.py::test_duplicate_open_case_returns_existing",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-03",
+  "description": "After a case is resolved the observation can get a new case; both stay in the history",
+  "expected": "two cases exist for the observation (one Resolved, one Open).",
+  "outcome": "PASS",
+  "evidence": [
+   "[(5, 'Resolved'), (6, 'Open')]"
+  ],
+  "nodeid": "tests/test_reviews.py::test_new_case_allowed_after_resolution",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-04",
+  "description": "The queue lists High priority first, then Normal, oldest first inside each priority",
+  "expected": "cases opened in the order N1, H1, N2, H2 are listed H1, H2, N1, N2; the whole queue equals an independent sort.",
+  "outcome": "PASS",
+  "evidence": [
+   "queue order of the 4 new cases: ['H1', 'H2', 'N1', 'N2']\nfull queue (7 open): #1:High, #8:High, #10:High, #2:Normal, #6:Normal, #7:Normal, #9:Normal"
+  ],
+  "nodeid": "tests/test_reviews.py::test_queue_order",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-05",
+  "description": "Each allowed decision resolves a case",
+  "expected": "status Resolved with the decision, reason, reviewer and a resolution time recorded.",
+  "outcome": "PASS",
+  "evidence": [
+   "Keep: ('Resolved', 'Keep', 'reason for Keep', 'Reviewer R', datetime.datetime(2026, 12, 19, 12, 31, 26, 792893, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))"
+  ],
+  "nodeid": "tests/test_reviews.py::test_valid_decisions[Keep]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-05",
+  "description": "Each allowed decision resolves a case",
+  "expected": "status Resolved with the decision, reason, reviewer and a resolution time recorded.",
+  "outcome": "PASS",
+  "evidence": [
+   "Follow up: ('Resolved', 'Follow up', 'reason for Follow up', 'Reviewer R', datetime.datetime(2026, 12, 19, 12, 31, 26, 812418, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))"
+  ],
+  "nodeid": "tests/test_reviews.py::test_valid_decisions[Follow up]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-05",
+  "description": "Each allowed decision resolves a case",
+  "expected": "status Resolved with the decision, reason, reviewer and a resolution time recorded.",
+  "outcome": "PASS",
+  "evidence": [
+   "Insufficient evidence: ('Resolved', 'Insufficient evidence', 'reason for Insufficient evidence', 'Reviewer R', datetime.datetime(2026, 12, 19, 12, 31, 26, 830990, tzinfo=zoneinfo.ZoneInfo(key='America/New_York')))"
+  ],
+  "nodeid": "tests/test_reviews.py::test_valid_decisions[Insufficient evidence]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-06",
+  "description": "Invalid decisions are rejected by the application and by the database",
+  "expected": "'Maybe' raises ValueError in the application; a raw UPDATE with 'Maybe' is rejected by ck_case_decision; the case stays Open.",
+  "outcome": "PASS",
+  "evidence": [
+   "application: Decision must be one of: Keep, Follow up, Insufficient evidence.\ndatabase: new row for relation \"review_case\" violates check constraint \"ck_case_decision\"\ncase after both: ('Open', None)"
+  ],
+  "nodeid": "tests/test_reviews.py::test_invalid_decisions_rejected",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-REV-07",
+  "description": "A decision without a reason, a case without a reason and a blank reviewer name are rejected",
+  "expected": "ValueError in the application for all three; the database also rejects a blank decision reason (ck_case_state).",
+  "outcome": "PASS",
+  "evidence": [
+   "database: new row for relation \"review_case\" violates check constraint \"ck_case_state\""
+  ],
+  "nodeid": "tests/test_reviews.py::test_blank_reason_rejected",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-08",
+  "description": "Review actions never change the source prices",
+  "expected": "an MD5 fingerprint of all 66125 source observations is identical before and after opening and resolving cases.",
+  "outcome": "PASS",
+  "evidence": [
+   "before: ('2cb7a732e92a4b8a3862b7f0dfdaf608', 66125)\nafter:  ('2cb7a732e92a4b8a3862b7f0dfdaf608', 66125)"
+  ],
+  "nodeid": "tests/test_reviews.py::test_source_prices_unchanged_by_review_actions",
+  "error": "",
+  "duration": 0.21
+ },
+ {
+  "id": "T-REV-09",
+  "description": "A resolved case cannot be resolved again or changed",
+  "expected": "second resolve raises AlreadyResolved; a raw UPDATE is rejected by the guard trigger; decision and audit count are unchanged.",
+  "outcome": "PASS",
+  "evidence": [
+   "application: Case 19 is already resolved: decision 'Keep' by Reviewer A at 2026-12-19 12:31:27.\ndatabase: review case 19 is already resolved (by Reviewer A, decision Keep) and cannot be changed\nstored: ('Keep', 'first decision', 'Reviewer A'); audit rows: 1"
+  ],
+  "nodeid": "tests/test_reviews.py::test_resolved_case_is_final",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-10",
+  "description": "Reason, priority and observation of a case cannot be edited, only resolved",
+  "expected": "reviewer UPDATE of reason/priority is denied by column privileges; even an administrator is stopped by the guard trigger.",
+  "outcome": "PASS",
+  "evidence": [
+   "reviewer: permission denied for table review_case\nadministrator: review case 20: only the resolution fields may be changed"
+  ],
+  "nodeid": "tests/test_reviews.py::test_open_case_fields_cannot_be_edited",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-REV-11",
+  "description": "Review cases cannot be deleted by anybody",
+  "expected": "DELETE and TRUNCATE on review_case fail even for the administrator.",
+  "outcome": "PASS",
+  "evidence": [
+   "DELETE on review_case is not allowed: this table is append-only\nTRUNCATE on review_case is not allowed: this table is append-only"
+  ],
+  "nodeid": "tests/test_reviews.py::test_cases_are_never_deleted",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-REV-12",
+  "description": "Later, an analyst sees each case's status and decision",
+  "expected": "the analyst view shows the Resolved case with its decision and reason and an Open case with no decision.",
+  "outcome": "PASS",
+  "evidence": [
+   "#22: Resolved / Insufficient evidence / no second source\n#23: Open / None"
+  ],
+  "nodeid": "tests/test_reviews.py::test_analyst_sees_status_and_decision",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-REV-13",
+  "description": "A case needs an existing observation and a valid priority",
+  "expected": "ObservationNotFound for observation 999999999; ValueError for priority 'Urgent'.",
+  "outcome": "PASS",
+  "evidence": [
+   "Observation 999999999 does not exist.\nPriority must be one of: Normal, High."
+  ],
+  "nodeid": "tests/test_reviews.py::test_unknown_observation_and_bad_priority",
+  "error": "",
+  "duration": 0.0
+ },
+ {
+  "id": "T-REV-14",
+  "description": "A case about a missing price names the missing market and month and cites a related observation",
+  "expected": "with Harar's February price missing (TEST data), a case on Shashemene's February observation is accepted and its reason keeps the market, month and related observation.",
+  "outcome": "PASS",
+  "evidence": [
+   "case #24 on observation 66128: Harar (market 3075) has no qualifying price for 2025-02; related source observation 66128: Shashemene 2025-02 = 4500 ETB / 100 KG"
+  ],
+  "nodeid": "tests/test_reviews.py::test_case_for_a_missing_price_cites_related_observation",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-01",
+  "description": "Schema scripts 01-08 create every table, view, materialized view, function and role",
+  "expected": "7 base tables, 4 views, 1 materialized view, report functions and 3 roles exist in an empty database.",
+  "outcome": "PASS",
+  "evidence": [
+   "tables=['commodity', 'import_batch', 'import_rejection', 'market', 'price_observation', 'review_audit', 'review_case']\nviews=['v_audit_history', 'v_observation_detail', 'v_review_history', 'v_review_queue']\nmaterialized views=['mv_series_monthly_summary']\nfunctions=['fn_monthly_series_price', 'grant_database_access', 'refresh_series_summary', 'rpt_cheaper_market_changes', 'rpt_cheaper_market_monthly', 'rpt_cheaper_market_summary', 'rpt_coverage', 'rpt_large_changes', 'rpt_market_comparison', 'rpt_price_history', 'trg_block_change', 'trg_protect_source_observation', 'trg_review_case_audit', 'trg_review_case_guard']\nroles=['emi_analyst', 'emi_importer', 'emi_reviewer']"
+  ],
+  "nodeid": "tests/test_schema.py::test_tables_created",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-02",
+  "description": "Every base table has a primary key",
+  "expected": "7 primary key constraints, one per base table, all named pk_*.",
+  "outcome": "PASS",
+  "evidence": [
+   "commodity: pk_commodity PRIMARY KEY (commodity_id)\nimport_batch: pk_import_batch PRIMARY KEY (batch_id)\nimport_rejection: pk_import_rejection PRIMARY KEY (rejection_id)\nmarket: pk_market PRIMARY KEY (market_id)\nprice_observation: pk_price_observation PRIMARY KEY (observation_id)\nreview_audit: pk_review_audit PRIMARY KEY (audit_id)\nreview_case: pk_review_case PRIMARY KEY (case_id)"
+  ],
+  "nodeid": "tests/test_schema.py::test_primary_keys_defined",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-03",
+  "description": "A primary key value cannot be inserted twice",
+  "expected": "the second INSERT of market_id 1 fails with a unique violation on pk_market.",
+  "outcome": "PASS",
+  "evidence": [
+   "duplicate key value violates unique constraint \"pk_market\""
+  ],
+  "nodeid": "tests/test_schema.py::test_primary_key_rejects_duplicate",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-04",
+  "description": "Foreign keys reject references to rows that do not exist",
+  "expected": "observation with unknown market/commodity, case on unknown observation and audit for unknown case are all rejected.",
+  "outcome": "PASS",
+  "evidence": [
+   "fk_obs_market: insert or update on table \"price_observation\" violates foreign key constraint \"fk_obs_market\"\nfk_obs_commodity: insert or update on table \"price_observation\" violates foreign key constraint \"fk_obs_commodity\"\nfk_case_observation: insert or update on table \"review_case\" violates foreign key constraint \"fk_case_observation\"\nfk_audit_case: insert or update on table \"review_audit\" violates foreign key constraint \"fk_audit_case\""
+  ],
+  "nodeid": "tests/test_schema.py::test_foreign_keys_enforced",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-05",
+  "description": "The same source observation cannot be stored twice",
+  "expected": "re-inserting an existing WFP observation violates uq_obs_natural_key.",
+  "outcome": "PASS",
+  "evidence": [
+   "duplicate key value violates unique constraint \"uq_obs_natural_key\""
+  ],
+  "nodeid": "tests/test_schema.py::test_unique_natural_key",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "negative price: new row for relation \"price_observation\" violates check constraint \"ck_obs_price\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_obs_price]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "unknown origin: new row for relation \"price_observation\" violates check constraint \"ck_obs_origin\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_obs_origin]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "currency not 3 letters: new row for relation \"price_observation\" violates check constraint \"ck_obs_text_fields\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_obs_text_fields]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "WFP row without import batch: new row for relation \"price_observation\" violates check constraint \"ck_obs_wfp_provenance\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_obs_wfp_provenance]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "latitude out of range: new row for relation \"market\" violates check constraint \"ck_market_latitude\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_market_latitude]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "priority Urgent: new row for relation \"review_case\" violates check constraint \"ck_case_priority\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_case_priority]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "status Closed (violates two checks; PostgreSQL names the first in name order): new row for relation \"review_case\" violates check constraint \"ck_case_state\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_case_status]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "decision Maybe: new row for relation \"review_case\" violates check constraint \"ck_case_decision\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_case_decision]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "Resolved case without a decision: new row for relation \"review_case\" violates check constraint \"ck_case_state\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_case_state]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "blank reason: new row for relation \"review_case\" violates check constraint \"ck_case_reason_not_blank\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_case_reason_not_blank]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-06",
+  "description": "CHECK constraints reject invalid records",
+  "expected": "each invalid row is rejected by the named CHECK constraint.",
+  "outcome": "PASS",
+  "evidence": [
+   "unknown import entity: new row for relation \"import_batch\" violates check constraint \"ck_batch_entity\""
+  ],
+  "nodeid": "tests/test_schema.py::test_check_constraints_reject_invalid[ck_batch_entity]",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-07",
+  "description": "Optional fields accept NULL, required fields do not",
+  "expected": "market 3060 (Bichena) has NULL area and coordinates; NULL price, NULL unit and NULL market name are rejected.",
+  "outcome": "PASS",
+  "evidence": [
+   "market 3060 optional fields = (None, None, None, None)",
+   "null value in column \"price\" of relation \"price_observation\" violates not-null constraint\nnull value in column \"unit\" of relation \"price_observation\" violates not-null constraint\nnull value in column \"market_name\" of relation \"market\" violates not-null constraint"
+  ],
+  "nodeid": "tests/test_schema.py::test_null_handling",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SCH-08",
+  "description": "The database holds exactly the course snapshot",
+  "expected": "327 markets, 66125 observations (all origin WFP), 96 commodities, no TEST rows.",
+  "outcome": "PASS",
+  "evidence": [
+   "{'markets': 327, 'observations': 66125, 'wfp_observations': 66125, 'test_observations': 0, 'commodities': 96}"
+  ],
+  "nodeid": "tests/test_schema.py::test_snapshot_loaded_exactly",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-SCH-09",
+  "description": "The assigned source IDs match the supplied CSV files",
+  "expected": "commodity 67 = Maize (white) in 100 KG, market 3075 = Harar, market 488 = Shashemene (CSV and database agree).",
+  "outcome": "PASS",
+  "evidence": [
+   "CSV: {'commodity_id': '67', 'unit': '100 KG', 'Shashemene': '488', 'Harar': '3075'}; database: markets={488: 'Shashemene', 3075: 'Harar'}, commodity 67=Maize (white)"
+  ],
+  "nodeid": "tests/test_schema.py::test_group_assignment_ids_match_csv",
+  "error": "",
+  "duration": 0.18
+ },
+ {
+  "id": "T-SCH-10",
+  "description": "Functional dependencies hold in the data and give the candidate key",
+  "expected": "FDs market_id->market data, commodity_id->name/category and key->price hold in all 66125 rows; closure of the key is every attribute and no proper subset of the key determines all attributes.",
+  "outcome": "PASS",
+  "evidence": [
+   "FD violations (0 = holds): {'market_id -> market,admin1,admin2,lat,lon': 0, 'commodity_id -> commodity,category': 0, 'key -> price,usdprice': 0}\nclosure(key) = ['admin1', 'admin2', 'category', 'commodity', 'commodity_id', 'currency', 'date', 'latitude', 'longitude', 'market', 'market_id', 'price', 'priceflag', 'pricetype', 'unit', 'usdprice']\nclosure(key) == all attributes: True\nproper subsets of the key that are keys: []"
+  ],
+  "nodeid": "tests/test_schema.py::test_functional_dependencies_and_keys",
+  "error": "",
+  "duration": 0.27
+ },
+ {
+  "id": "T-SCH-11",
+  "description": "Joining market, commodity and price_observation gives back every row of the original price file",
+  "expected": "all 66125 rows of wfp_food_prices_eth.csv are reproduced field by field (16 columns) by the natural join of the three tables, and the join returns no extra rows.",
+  "outcome": "PASS",
+  "evidence": [
+   "66125 CSV rows compared with the 3-table join (66125 joined rows, 16 columns each); mismatches: 0"
+  ],
+  "nodeid": "tests/test_schema.py::test_decomposition_is_lossless",
+  "error": "",
+  "duration": 0.56
+ },
+ {
+  "id": "T-SEC-01",
+  "description": "The analyst role can read prices, reports and case status, and cannot write anything",
+  "expected": "all SELECTs and report calls are allowed; INSERT/UPDATE/DELETE on cases, observations, markets, import data and audit rows, the refresh function and CREATE TABLE are denied (42501).",
+  "outcome": "PASS",
+  "evidence": [
+   "SELECT price_observation         analyst   -> allowed\nSELECT review_case               analyst   -> allowed\nSELECT review_audit              analyst   -> allowed\nSELECT v_review_queue            analyst   -> allowed\nSELECT v_review_history          analyst   -> allowed\nrun report function              analyst   -> allowed\nSELECT materialized view         analyst   -> allowed\nINSERT review_case               analyst   -> InsufficientPrivilege\nUPDATE review_case (resolve)     analyst   -> InsufficientPrivilege\nUPDATE price_observation         analyst   -> InsufficientPrivilege\nDELETE price_observation         analyst   -> InsufficientPrivilege\nINSERT price_observation         analyst   -> InsufficientPrivilege\nINSERT market                    analyst   -> InsufficientPrivilege\nINSERT commodity                 analyst   -> InsufficientPrivilege\nINSERT import_batch              analyst   -> InsufficientPrivilege\nINSERT review_audit              analyst   -> InsufficientPrivilege\nUPDATE review_audit              analyst   -> InsufficientPrivilege\nDELETE review_audit              analyst   -> InsufficientPrivilege\nrefresh materialized view        analyst   -> InsufficientPrivilege\nCREATE TABLE                     analyst   -> InsufficientPrivilege"
+  ],
+  "nodeid": "tests/test_security.py::test_analyst_can_read_but_not_write",
+  "error": "",
+  "duration": 0.03
+ },
+ {
+  "id": "T-SEC-02",
+  "description": "The reviewer role can read the queue and file/resolve cases, and cannot change source data, imports or audit rows",
+  "expected": "SELECT, INSERT review_case and UPDATE (resolve) are allowed; changing observations, markets, commodities, import tables, audit rows and the refresh function are denied (42501).",
+  "outcome": "PASS",
+  "evidence": [
+   "SELECT price_observation         reviewer  -> allowed\nSELECT review_case               reviewer  -> allowed\nSELECT review_audit              reviewer  -> allowed\nSELECT v_review_queue            reviewer  -> allowed\nSELECT v_review_history          reviewer  -> allowed\nrun report function              reviewer  -> allowed\nSELECT materialized view         reviewer  -> allowed\nINSERT review_case               reviewer  -> allowed\nUPDATE review_case (resolve)     reviewer  -> allowed\nUPDATE price_observation         reviewer  -> InsufficientPrivilege\nDELETE price_observation         reviewer  -> InsufficientPrivilege\nINSERT price_observation         reviewer  -> InsufficientPrivilege\nINSERT market                    reviewer  -> InsufficientPrivilege\nINSERT commodity                 reviewer  -> InsufficientPrivilege\nINSERT import_batch              reviewer  -> InsufficientPrivilege\nINSERT review_audit              reviewer  -> InsufficientPrivilege\nUPDATE review_audit              reviewer  -> InsufficientPrivilege\nDELETE review_audit              reviewer  -> InsufficientPrivilege\nrefresh materialized view        reviewer  -> InsufficientPrivilege\nCREATE TABLE                     reviewer  -> InsufficientPrivilege"
+  ],
+  "nodeid": "tests/test_security.py::test_reviewer_can_review_but_not_touch_source_data",
+  "error": "",
+  "duration": 0.04
+ },
+ {
+  "id": "T-SEC-03",
+  "description": "The importer role only loads source data: it has no access to reviews and cannot alter loaded rows",
+  "expected": "INSERT of observations/markets/import data and the refresh function are allowed; every review table, view and report is denied; UPDATE/DELETE of observations denied.",
+  "outcome": "PASS",
+  "evidence": [
+   "SELECT price_observation         importer  -> allowed\nSELECT review_case               importer  -> InsufficientPrivilege\nSELECT review_audit              importer  -> InsufficientPrivilege\nSELECT v_review_queue            importer  -> InsufficientPrivilege\nSELECT v_review_history          importer  -> InsufficientPrivilege\nrun report function              importer  -> InsufficientPrivilege\nSELECT materialized view         importer  -> InsufficientPrivilege\nINSERT review_case               importer  -> InsufficientPrivilege\nUPDATE review_case (resolve)     importer  -> InsufficientPrivilege\nUPDATE price_observation         importer  -> InsufficientPrivilege\nDELETE price_observation         importer  -> InsufficientPrivilege\nINSERT price_observation         importer  -> allowed\nINSERT market                    importer  -> allowed\nINSERT commodity                 importer  -> allowed\nINSERT import_batch              importer  -> allowed\nINSERT review_audit              importer  -> InsufficientPrivilege\nUPDATE review_audit              importer  -> InsufficientPrivilege\nDELETE review_audit              importer  -> InsufficientPrivilege\nrefresh materialized view        importer  -> allowed\nCREATE TABLE                     importer  -> InsufficientPrivilege"
+  ],
+  "nodeid": "tests/test_security.py::test_importer_is_separate",
+  "error": "",
+  "duration": 0.47
+ },
+ {
+  "id": "T-SEC-04",
+  "description": "A reviewer can only fill the intended columns of a case",
+  "expected": "updating reason, priority, resolved_at, observation_id or created_at is denied by column privileges; the audit table cannot be touched.",
+  "outcome": "PASS",
+  "evidence": [
+   "UPDATE review_case SET reason -> InsufficientPrivilege\nUPDATE review_case SET priority -> InsufficientPrivilege\nUPDATE review_case SET resolved_at -> InsufficientPrivilege\nUPDATE review_case SET observation_id -> InsufficientPrivilege\nUPDATE review_case SET created_at -> InsufficientPrivilege\nUPDATE review_case SET opened_by -> InsufficientPrivilege"
+  ],
+  "nodeid": "tests/test_security.py::test_reviewer_column_privileges",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SEC-05",
+  "description": "Audit records cannot be changed or deleted by anybody, not even the administrator",
+  "expected": "UPDATE, DELETE and TRUNCATE on review_audit fail for the administrator with 'append-only'; row count unchanged.",
+  "outcome": "PASS",
+  "evidence": [
+   "UPDATE review_audit SET reviewer = 'forged': UPDATE on review_audit is not allowed: this table is append-only\nDELETE FROM review_audit: DELETE on review_audit is not allowed: this table is append-only\nTRUNCATE review_audit: TRUNCATE on review_audit is not allowed: this table is append-only\naudit rows before=1 after=1"
+  ],
+  "nodeid": "tests/test_security.py::test_audit_rows_are_immutable_even_for_the_owner",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SEC-06",
+  "description": "Source observations cannot be changed or deleted by anybody; test rows can be removed",
+  "expected": "UPDATE and DELETE of a WFP observation fail for the administrator; the price is unchanged; a TEST row can be deleted.",
+  "outcome": "PASS",
+  "evidence": [
+   "UPDATE of WFP source observation 13550 is not allowed: source data is never modified\nDELETE of WFP source observation 13550 is not allowed: source data is never modified\nprice before=950 after=950; TEST row inserted and deleted"
+  ],
+  "nodeid": "tests/test_security.py::test_source_observations_are_immutable_even_for_the_owner",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SEC-07",
+  "description": "A database login that is not one of the three roles cannot connect",
+  "expected": "a new role without CONNECT permission is refused with 'permission denied for database'.",
+  "outcome": "PASS",
+  "evidence": [
+   "DETAIL:  User does not have CONNECT privilege."
+  ],
+  "nodeid": "tests/test_security.py::test_login_without_grant_cannot_connect",
+  "error": "",
+  "duration": 0.02
+ },
+ {
+  "id": "T-SEC-08",
+  "description": "The application roles are ordinary login roles with passwords",
+  "expected": "NOSUPERUSER, NOCREATEDB, NOCREATEROLE, can log in, password set (stored hashed with SCRAM) for all three.",
+  "outcome": "PASS",
+  "evidence": [
+   "emi_analyst: super=False createdb=False createrole=False login=True password_set=True (SCRAM-SHA-256...)\nemi_importer: super=False createdb=False createrole=False login=True password_set=True (SCRAM-SHA-256...)\nemi_reviewer: super=False createdb=False createrole=False login=True password_set=True (SCRAM-SHA-256...)"
+  ],
+  "nodeid": "tests/test_security.py::test_roles_have_no_dangerous_attributes",
+  "error": "",
+  "duration": 0.01
+ },
+ {
+  "id": "T-SEC-09",
+  "description": "No real password is stored in the repository files",
+  "expected": ".env is ignored by git, .env.example holds placeholders only, and none of the configured passwords appears in any tracked file.",
+  "outcome": "PASS",
+  "evidence": [
+   ".gitignore lists .env: True\n.env.example passwords: ['change-me', 'change-me-analyst', 'change-me-reviewer', 'change-me-importer']\nfiles scanned for 4 configured secrets, hits: none"
+  ],
+  "nodeid": "tests/test_security.py::test_no_credentials_in_repository",
+  "error": "",
+  "duration": 0.01
+ }
+]

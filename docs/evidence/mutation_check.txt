@@ -1,0 +1,12 @@
+Mutation check: each deliberate bug in database/07_reports.sql must make tests fail
+
+M1 large changes: drop the consecutive-month check
+   -> 2 test(s) failed: test_large_change_detection, test_threshold_is_inclusive
+M2 group rule: report a change when the cheaper market is the SAME
+   -> 9 test(s) failed: test_ambiguous_month_is_not_compared, test_edge_cases[E01], test_edge_cases[E02], test_edge_cases[E08], test_edge_cases[E09], test_edge_cases[E10a], test_edge_cases[E10b], test_real_data_is_traceable, test_real_data_matches_independent_calculation
+M3 group rule: ignore ties (equal prices counted as a normal comparison)
+   -> 6 test(s) failed: test_edge_cases[E03], test_edge_cases[E04], test_edge_cases[E09], test_equal_and_missing_are_different_states, test_group_rule_inside_market_comparison_report, test_real_data_matches_independent_calculation
+M4 price history: INNER JOIN instead of LEFT JOIN (drops missing months)
+   -> 2 test(s) failed: test_price_history_includes_missing_months, test_price_history_recursive_calendar
+
+database/07_reports.sql restored byte-for-byte: True
